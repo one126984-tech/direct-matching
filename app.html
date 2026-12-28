@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다이렉트 매칭 이용 화면 (작업용)</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#E2D8FF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800;900&display=swap">
+<style>
+:root{--ink:#2B1A63;--soft:#574A80;--lilac:#E2D8FF;--pale:#F7F3FF;--pink:#FF9CC2;--blush:#FFD3E2;--violet:#5B2FD6;--line:#CBBDEB;--red:#B0235F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--lilac);color:var(--ink);font:500 17px/1.6 'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+h1:focus{outline:none}
+.demo{background:var(--ink);color:#fff;font-size:15px;padding:8px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center}
+.demo select{min-height:40px;border-radius:10px;border:1px solid #8F7CC9;background:#fff;color:var(--ink);padding:0 10px}
+.app{max-width:520px;margin:0 auto;min-height:calc(100vh - 56px);background:var(--pale);padding:16px 20px 48px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+.bar a{color:inherit;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-.03em;min-height:44px;display:flex;align-items:center}
+.back{background:none;border:0;padding:0 4px;min-height:44px;font-weight:700;color:var(--violet)}
+.steps{display:flex;gap:6px;margin:8px 0 28px;padding:0;list-style:none}
+.steps li{flex:1;height:6px;border-radius:3px;background:var(--lilac)}
+.steps li.on{background:var(--violet)}
+h1{margin:0;font-size:32px;line-height:1.3;font-weight:900;letter-spacing:-.045em}
+h2{margin:36px 0 12px;font-size:21px;line-height:1.4;font-weight:800;letter-spacing:-.03em}
+.lead{margin:10px 0 0;color:var(--soft)}
+label.f,.lab{display:block;margin:24px 0 8px;font-weight:800}
+.hint{font-size:15px;color:var(--soft);margin:6px 0 0}
+input[type=text],select.f,textarea{width:100%;min-height:54px;border:2px solid var(--line);border-radius:14px;background:#fff;padding:12px 16px}
+textarea{min-height:104px;resize:vertical}
+fieldset{border:0;margin:24px 0 0;padding:0;min-width:0}
+legend{padding:0;margin:0 0 8px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chips span{display:flex;align-items:center;min-height:48px;padding:0 18px;border:2px solid var(--line);border-radius:24px;background:#fff;font-weight:700}
+.chips input:checked+span{background:var(--violet);border-color:var(--violet);color:#fff}
+.chips input:focus-visible+span{outline:3px solid var(--violet);outline-offset:3px}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;min-height:48px}
+.check input{width:24px;height:24px;margin:2px 0 0;accent-color:var(--violet);flex:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.row b{display:block;font-weight:800}
+.row small{font-size:15px;color:var(--soft)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;border:0;border-radius:29px;background:var(--violet);color:#fff;font-size:18px;font-weight:800;padding:8px 24px;margin-top:12px;text-decoration:none}
+.btn.line{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.btn.small{width:auto;min-height:46px;font-size:16px;padding:4px 18px;margin:0;flex:none}
+.btn.done{background:var(--lilac);color:var(--ink)}
+.btn.pink{background:var(--pink);color:var(--ink)}
+.err{margin:16px 0 0;font-weight:700;color:var(--red)}
+.err:empty{display:none}
+.note{background:var(--blush);border-radius:18px;padding:18px 20px;margin-top:24px}
+.note b{font-weight:800;font-size:19px;display:block}
+.who{background:#fff;border-radius:22px;padding:20px;margin-top:12px}
+.who .top{display:flex;gap:14px;align-items:center}
+.who .top svg{width:64px;height:64px;flex:none}
+.name{font-size:20px;font-weight:800;line-height:1.3}
+.meta{font-size:15px;color:var(--soft)}
+.say{margin:14px 0 0;font-size:18px;font-weight:600}
+.tags{margin:8px 0 16px;font-size:15px;color:var(--violet);font-weight:700}
+.call{background:var(--ink);color:#fff;border-radius:28px;padding:24px 22px;text-align:center;margin-top:16px}
+.time{font-size:46px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.call svg{width:100%;height:auto;margin:14px 0}
+.wave path{transform-box:fill-box;transform-origin:center;animation:w 1.1s ease-in-out infinite alternate}
+.wave path:nth-child(2n){animation-delay:-.4s}.wave path:nth-child(3n){animation-delay:-.75s}
+.mute .wave path{animation:none;transform:scaleY(.15)}
+@keyframes w{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.wave path{animation:none}}
+.topic{background:#fff;border-radius:22px;padding:22px;margin-top:14px}
+.topic p{margin:4px 0 14px;font-size:23px;line-height:1.4;font-weight:800;letter-spacing:-.03em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .btn{margin-top:14px}
+.code{font-size:44px;font-weight:900;letter-spacing:.14em;line-height:1.3;font-variant-numeric:tabular-nums}
+dialog{border:0;border-radius:24px;padding:24px;max-width:440px;width:calc(100% - 32px);color:inherit;background:#fff}
+dialog::backdrop{background:rgba(43,26,99,.6)}
+dialog h2{margin-top:0}
+</style>
+</head>
+<body>
+<div class="demo"><span>눌러 보는 시험 화면입니다. 저장되거나 전송되지 않습니다.</span>
+<label>화면 고르기 <select id="jump"><option value="join">1. 가입</option><option value="me">2. 소개와 시간</option><option value="find">3. 상대 찾기</option><option value="wait">3-1. 비번 받기</option><option value="call">4. 통화 중</option><option value="after">5. 통화 뒤 선택</option><option value="end">5-1. 결과</option></select></label></div>
+<main class="app" id="app"></main>
+<dialog id="report" aria-labelledby="rt"></dialog>
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const year=new Date().getFullYear();
+const REG=['김포','일산','파주','인천','부천','서울','그 밖의 지역'];
+const WHEN=['1년 안에','2~3년 안에','좋은 사람을 만나면'];
+const VAL=['대화가 잘 통하기','생활비 감각','아이 계획','집안일 나누기','각자의 시간','가족과의 거리','건강한 생활','신앙'];
+const DAY=['월','화','수','목','금','토','일'], TIME=['오후 2시','오후 4시','저녁 7시','저녁 8시','저녁 9시'];
+const TOPIC=['쉬는 날 아침은 어떻게 보내세요?','결혼해도 꼭 지키고 싶은 한 가지는요?','아끼는 것과 아끼지 않는 것은 뭔가요?','다투고 나면 어떻게 푸는 편이세요?','요즘 나를 가장 웃게 한 일은요?','집안일 중에 제일 자신 있는 것은요?'];
+const P=[
+ {id:1,sex:'여',n:'저녁산책',a:'30대 중반',r:'김포',w:WHEN[1],s:'하루 끝에 같이 걸으며 얘기할 사람을 찾습니다.',v:['대화가 잘 통하기','건강한 생활'],now:1},
+ {id:2,sex:'여',n:'커피한잔',a:'30대 초반',r:'일산',w:WHEN[2],s:'급하지 않게, 오래 볼 수 있는 분이면 좋겠어요.',v:['각자의 시간','집안일 나누기'],now:1},
+ {id:3,sex:'여',n:'동네맛집',a:'40대 초반',r:'부천',w:WHEN[0],s:'맛있는 것 앞에서 솔직해지는 편입니다.',v:['생활비 감각','가족과의 거리'],now:0,t:'저녁 8시'},
+ {id:4,sex:'남',n:'주말등산',a:'30대 후반',r:'일산',w:WHEN[1],s:'말수는 적어도 약속은 꼭 지킵니다.',v:['건강한 생활','생활비 감각'],now:1},
+ {id:5,sex:'남',n:'영화좋아',a:'30대 중반',r:'김포',w:WHEN[2],s:'영화 한 편 보고 두 시간 떠드는 걸 좋아합니다.',v:['대화가 잘 통하기','각자의 시간'],now:1},
+ {id:6,sex:'남',n:'집밥요리',a:'40대 초반',r:'인천',w:WHEN[0],s:'퇴근하고 같이 저녁 차리는 생활을 꿈꿉니다.',v:['집안일 나누기','아이 계획'],now:0,t:'저녁 9시'}];
+const S={nick:'',birth:'',sex:'',reg:'',pass:0,single:0,agree1:0,agree2:0,when:'',val:[],intro:'',day:[],time:[],fReg:'',fWhen:'',to:null,asked:0,got:0,left:1200,mute:0,topic:0,choice:'',date:'',blocked:[],reported:0};
+const partner=()=>P.find(p=>p.id===S.to)||P.find(p=>p.sex!==(S.sex||'여'));
+const face=(c)=>`<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="78" fill="${c}"/><g fill="none" stroke="#2B1A63" stroke-width="7" stroke-linecap="round"><path d="M40 71q13 14 26 0M94 71q13 14 26 0M66 107q14 12 28 0"/></g></svg>`;
+const chips=(name,list,sel,type)=>`<div class="chips">${list.map(x=>`<label><input type="${type}" name="${name}" value="${esc(x)}" ${(Array.isArray(sel)?sel.includes(x):sel===x)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
+const opts=(list,sel,first)=>`<option value="">${first}</option>`+list.map(x=>`<option ${String(sel)===String(x)?'selected':''}>${esc(x)}</option>`).join('');
+const head=(n,back)=>`<div class="bar"><a href="index.html">다이렉트 매칭</a>${back?`<button class="back" data-go="${back}">이전</button>`:''}</div><ol class="steps" aria-label="다섯 단계 가운데 ${n}단계">${[1,2,3,4,5].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
+let timers=[];
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+
+const V={
+join:()=>head(1)+`<h1 tabindex="-1">먼저, 믿을 수 있게<br>확인부터 합니다</h1><p class="lead">상대에게는 별명과 연령대, 지역만 보입니다.</p>
+<label class="f" for="nick">별명</label><input type="text" id="nick" maxlength="8" autocomplete="off" value="${esc(S.nick)}" aria-describedby="nh"><p class="hint" id="nh">취미가 드러나면 대화가 쉬워집니다. 예: 주말등산</p>
+<label class="f" for="birth">태어난 해</label><select class="f" id="birth">${opts(Array.from({length:20},(_,i)=>year-30-i),S.birth,'고르세요')}</select><p class="hint">3040만 가입할 수 있습니다.</p>
+<fieldset><legend>성별</legend>${chips('sex',['여','남'],S.sex,'radio')}</fieldset>
+<label class="f" for="reg">사는 지역</label><select class="f" id="reg">${opts(REG,S.reg,'고르세요')}</select>
+<h2>회사만 확인하는 것</h2>
+<div class="row"><div><b>휴대폰 본인인증</b><small>실명과 나이를 확인합니다</small></div><button class="btn small ${S.pass?'done':''}" data-act="pass">${S.pass?'확인됨 (예시)':'인증하기'}</button></div>
+<div class="row"><div><b>미혼 확인</b><small>혼인관계증명서를 냅니다</small></div><button class="btn small ${S.single?'done':''}" data-act="single">${S.single?'제출됨 (예시)':'제출하기'}</button></div>
+<div style="margin-top:14px"><label class="check"><input type="checkbox" id="a1" ${S.agree1?'checked':''}><span>이용 계약 내용과 요금, 환불 기준을 읽고 동의합니다. (필수)</span></label>
+<label class="check"><input type="checkbox" id="a2" ${S.agree2?'checked':''}><span>안전을 위해 통화한 상대와 시각을 보관하는 데 동의합니다. 통화 내용은 녹음하지 않습니다. (필수)</span></label></div>
+<p class="err" role="alert"></p><button class="btn" data-act="toMe">다음</button>`,
+
+me:()=>head(2,'join')+`<h1 tabindex="-1">조건보다<br>생각을 적어 주세요</h1>
+<fieldset><legend>결혼은 언제쯤 생각하세요?</legend>${chips('when',WHEN,S.when,'radio')}</fieldset>
+<fieldset><legend>중요하게 생각하는 것 (3개까지)</legend>${chips('val',VAL,S.val,'checkbox')}</fieldset>
+<label class="f" for="intro">한 줄 소개</label><textarea id="intro" maxlength="60" aria-describedby="ih">${esc(S.intro)}</textarea><p class="hint" id="ih">60자까지. 전화번호와 메신저 아이디는 적을 수 없습니다.</p>
+<h2>통화할 수 있는 시간</h2><p class="lead" style="margin:0">편한 시간을 모두 골라 주세요. 가장 많이 겹치는 시간을 회사가 골라 하루 전에 알려 드립니다.</p>
+<fieldset><legend>요일</legend>${chips('day',DAY,S.day,'checkbox')}</fieldset><fieldset><legend>시간</legend>${chips('time',TIME,S.time,'checkbox')}</fieldset>
+<p class="err" role="alert"></p><button class="btn" data-act="toFind">상대 찾기</button>`,
+
+find:()=>{const L=P.filter(p=>p.sex!==(S.sex||'여')&&!S.blocked.includes(p.id)&&(!S.fReg||p.r===S.fReg)&&(!S.fWhen||p.w===S.fWhen));
+const d=S.day[0]||'목', t=S.time.includes('저녁 8시')||!S.time.length?'저녁 8시':S.time[0];
+const card=p=>`<article class="who"><div class="top">${face(p.sex==='여'?'#B79BFF':'#FFC1D8')}<div><div class="name">${p.n}</div><div class="meta">${p.a}, ${p.r}</div><div class="meta">결혼은 ${p.w}</div></div></div><p class="say">${p.s}</p><div class="tags">${p.v.join(', ')}</div><button class="btn small" data-ask="${p.id}">${p.now?'통화 신청하기':p.t+' 통화 신청하기'}</button></article>`;
+const A=L.filter(p=>p.now),B=L.filter(p=>!p.now);
+return head(3,'me')+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1>
+<div class="note"><b>이번 주 추천 시간: ${d}요일 ${t}</b>고르신 시간 가운데 가장 많이 겹친 때입니다. (예시)</div>
+<div class="two"><div><label class="f" for="fr">지역</label><select class="f" id="fr">${opts(REG,S.fReg,'모두')}</select></div><div><label class="f" for="fw">결혼 시기</label><select class="f" id="fw">${opts(WHEN,S.fWhen,'모두')}</select></div></div>
+${L.length?'':'<h2>맞는 분이 아직 없습니다</h2><p class="lead">지역이나 결혼 시기를 넓혀 보세요.</p>'}
+${A.length?'<h2>지금 통화할 수 있는 분</h2>'+A.map(card).join(''):''}${B.length?'<h2>오늘 저녁에 오시는 분</h2>'+B.map(card).join(''):''}
+<p class="hint" style="margin-top:20px">화면의 회원은 모두 예시입니다.</p>`},
+
+wait:()=>{const p=partner();
+if(!S.asked)return head(3,'find')+`<h1 tabindex="-1">${p.n}님께<br>통화를 신청할까요?</h1><p class="lead">${p.a}, ${p.r}. ${p.s}</p>
+<div class="note"><b>하루 이용권 10,000원 (예정)</b>상대가 비번을 보내야 통화가 시작됩니다. 통화가 이루어지지 않으면 전액 돌려 드립니다.</div>
+<button class="btn" data-act="ask">신청하기</button><button class="btn line" data-go="find">다른 분 보기</button><p class="hint">시험 화면이라 결제되지 않습니다.</p>`;
+if(!S.got)return head(3,'find')+`<h1 tabindex="-1">${p.n}님의 답을<br>기다리고 있습니다</h1><p class="lead">상대가 수락하면 두 분만 쓰는 비번이 도착합니다. 잠시만 기다려 주세요.</p><button class="btn line" data-act="cancel">신청 취소</button>`;
+return head(3,'find')+`<h1 tabindex="-1">${p.n}님이<br>비번을 보냈습니다</h1><div class="note" style="text-align:center"><span>오늘 통화 비번</span><div class="code">4827</div></div><p class="lead">조용한 곳에서 와이파이를 켜고 시작하면 가장 잘 들립니다.</p><button class="btn" data-act="start">이 비번으로 통화하기</button>`},
+
+call:()=>{const p=partner();return head(4)+`<h1 tabindex="-1" style="font-size:24px">눈을 감고, 천천히 들어 보세요</h1>
+<div class="call ${S.mute?'mute':''}" id="cb"><div>${p.n}님과 통화 중</div><div class="time" id="tm" role="timer"></div><div style="font-size:15px;color:#DCD2F7">남은 시간</div>
+<svg viewBox="0 0 440 170" role="img" aria-label="눈을 감고 이야기하는 두 사람"><circle cx="82" cy="85" r="74" fill="#B79BFF"/><circle cx="358" cy="85" r="74" fill="#FFC1D8"/><g fill="none" stroke="#2B1A63" stroke-width="6" stroke-linecap="round"><path d="M42 76q13 14 26 0M96 76q13 14 26 0M68 112q14 12 28 0M318 76q13 14 26 0M372 76q13 14 26 0M344 112q14 12 28 0"/></g><g class="wave" fill="none" stroke="#FF9CC2" stroke-width="6" stroke-linecap="round"><path d="M180 74v22"/><path d="M196 58v54"/><path d="M212 68v34"/><path d="M228 44v82"/><path d="M244 64v42"/><path d="M260 74v22"/></g></svg></div>
+<div class="topic"><div class="meta">이야깃거리</div><p id="tp">${TOPIC[S.topic]}</p><button class="btn line small" data-act="topic">다른 이야깃거리</button></div>
+<div class="two"><button class="btn line" data-act="mute" aria-pressed="${!!S.mute}">${S.mute?'내 소리 켜기':'내 소리 끄기'}</button><button class="btn pink" data-act="hang">통화 끝내기</button></div>
+<button class="btn line" data-act="report" style="color:var(--red)">신고하고 끊기</button>
+<p class="hint">돈이나 투자 이야기를 꺼내면 바로 신고해 주세요. 시험 화면이라 실제 소리는 연결되지 않습니다.</p>`},
+
+after:()=>{const p=partner();return head(5)+`<h1 tabindex="-1">${p.n}님과의<br>이야기는 어땠나요?</h1><p class="lead">선택은 상대에게 바로 보이지 않습니다. 두 분의 마음이 같을 때만 알려 드립니다.</p>
+<button class="btn" data-pick="again">다시 통화하고 싶어요</button><button class="btn pink" data-pick="meet">직접 만나 보고 싶어요</button><button class="btn line" data-pick="stop">여기까지 할게요</button>
+<p class="hint">'여기까지'를 골라도 상대에게 거절을 알리지 않습니다.</p>`},
+
+end:()=>{const p=partner(),c=S.choice||'again';
+if(S.reported)return head(5)+`<h1 tabindex="-1">신고를 받았습니다</h1><p class="lead">${p.n}님은 확인이 끝날 때까지 이용이 멈춥니다. 서로의 목록에도 더는 나오지 않습니다.</p><button class="btn" data-go="find">상대 찾기로</button><button class="btn line" data-act="reset">처음부터 다시 보기</button>`;
+if(c==='stop')return head(5)+`<h1 tabindex="-1">오늘도 좋은<br>대화였습니다</h1><p class="lead">${p.n}님께는 알리지 않습니다. 다른 분과의 이야기를 이어 가 보세요.</p><button class="btn" data-go="find">상대 찾기로</button><button class="btn line" data-act="reset">처음부터 다시 보기</button>`;
+if(c==='again')return head(5,'after')+`<h1 tabindex="-1">커튼콜!<br>두 분 마음이 같습니다</h1><p class="lead">${p.n}님도 다시 이야기하고 싶어 합니다. 새 비번이 생겼습니다.</p><div class="note" style="text-align:center"><span>다음 통화 비번</span><div class="code">6153</div></div><button class="btn" data-act="again">다시 통화하기</button><button class="btn line" data-act="reset">처음부터 다시 보기</button>`;
+if(!S.date)return head(5,'after')+`<h1 tabindex="-1">두 분 모두<br>만나고 싶어 합니다</h1><p class="lead">만나는 방법을 골라 주세요. 이름은 두 분이 모두 동의한 뒤에 서로 공개합니다.</p>
+<fieldset><legend>만나는 방법</legend>${chips('how',['1:1 소개팅','3040 소모임'],'1:1 소개팅','radio')}</fieldset><fieldset><legend>좋은 때</legend>${chips('md',['토요일 오후 2시','토요일 오후 4시','일요일 오후 2시'],'토요일 오후 2시','radio')}</fieldset>
+<p class="hint">만남 비용은 따로 안내하고, 동의하신 뒤에만 받습니다.</p><button class="btn" data-act="date">이때로 신청하기</button>`;
+return head(5)+`<h1 tabindex="-1">신청을 마쳤습니다</h1><div class="note"><b>${esc(S.date)}</b>${p.n}님도 가능한지 확인한 뒤, 밝고 사람이 많은 카페로 장소를 정해 알려 드립니다.</div><button class="btn" data-act="reset">처음부터 다시 보기</button>`}
+};
+
+function render(focus=true){
+ timers.forEach(clearTimeout);timers=[];
+ const k=V[location.hash.slice(1)]?location.hash.slice(1):'join';
+ $('#app').innerHTML=V[k]();$('#jump').value=k;
+ if(k==='call'){const tick=()=>{const m=Math.floor(S.left/60),s=S.left%60;$('#tm').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');if(S.left<=0){go('after');return}S.left--;later(tick,1000)};tick()}
+ if(k==='wait'&&S.asked&&!S.got)later(()=>{S.got=1;render()},2500);
+ if(focus){scrollTo(0,0);$('h1').focus({preventScroll:true})}
+}
+const go=k=>{if(location.hash==='#'+k)render();else location.hash=k};
+function save(){
+ const v=(id,k)=>{const e=$('#'+id);if(e)S[k]=e.value.trim()};
+ v('nick','nick');v('birth','birth');v('reg','reg');v('intro','intro');
+ if($('#a1')){S.agree1=$('#a1').checked;S.agree2=$('#a2').checked}
+ for(const n of['sex','when']){if($(`[name=${n}]`)){const e=$(`[name=${n}]:checked`);S[n]=e?e.value:''}}
+ for(const n of['val','day','time'])if($(`[name=${n}]`))S[n]=$$(`[name=${n}]:checked`).map(e=>e.value);
+}
+const err=t=>{$('.err').textContent=t};
+const bad=t=>/\d[\d\s.\-]{6,}\d|01[016789]|카톡|카카오|텔레그램|라인\s*아이디|인스타|@|https?:|www\./i.test(t);
+const A={
+ pass(){save();S.pass=1;render(false)},single(){save();S.single=1;render(false)},
+ toMe(){save();const m=!S.nick?'별명을 적어 주세요.':bad(S.nick)?'별명에 연락처는 쓸 수 없습니다.':!S.birth?'태어난 해를 골라 주세요.':!S.sex?'성별을 골라 주세요.':!S.reg?'사는 지역을 골라 주세요.':!S.pass?'휴대폰 본인인증을 해 주세요.':!S.single?'미혼 확인 서류를 내 주세요.':!(S.agree1&&S.agree2)?'필수 동의 두 가지를 확인해 주세요.':'';m?err(m):go('me')},
+ toFind(){save();const m=!S.when?'결혼을 생각하는 시기를 골라 주세요.':!S.val.length?'중요하게 생각하는 것을 하나 이상 골라 주세요.':!S.intro?'한 줄 소개를 적어 주세요.':bad(S.intro)?'소개에서 전화번호나 메신저 아이디를 지워 주세요.':!S.day.length||!S.time.length?'통화할 수 있는 요일과 시간을 골라 주세요.':'';m?err(m):go('find')},
+ ask(){S.asked=1;render()},cancel(){S.asked=S.got=0;go('find')},
+ start(){S.left=1200;S.mute=0;S.reported=0;S.date='';go('call')},
+ topic(){S.topic=(S.topic+1)%TOPIC.length;$('#tp').textContent=TOPIC[S.topic]},
+ mute(e){S.mute=!S.mute;$('#cb').classList.toggle('mute',S.mute);e.textContent=S.mute?'내 소리 켜기':'내 소리 끄기';e.setAttribute('aria-pressed',S.mute)},
+ hang(){go('after')},again(){A.start()},
+ report(){const d=$('#report');d.innerHTML=`<h2 id="rt">무슨 일이 있었나요?</h2>${['돈이나 투자를 권했어요','성적인 말이나 욕을 했어요','연락처를 억지로 물었어요','미혼이 아닌 것 같아요','그 밖의 이유'].map(x=>`<button class="btn line" data-why>${x}</button>`).join('')}<button class="btn" data-close>통화로 돌아가기</button>`;d.showModal()},
+ date(){S.date=$('[name=how]:checked').value+', '+$('[name=md]:checked').value;render()},
+ reset(){Object.assign(S,{nick:'',birth:'',sex:'',reg:'',pass:0,single:0,agree1:0,agree2:0,when:'',val:[],intro:'',day:[],time:[],fReg:'',fWhen:'',to:null,asked:0,got:0,topic:0,choice:'',date:'',blocked:[],reported:0,left:1200});go('join')}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go){save();go(d.go)}else if(d.act)A[d.act](b);
+ else if(d.ask){S.to=+d.ask;S.asked=S.got=0;go('wait')}
+ else if(d.pick){S.choice=d.pick;S.date='';S.reported=0;go('end')}
+ else if('why' in d){$('#report').close();S.reported=1;S.to=partner().id;S.blocked.push(S.to);go('end')}
+ else if('close' in d)$('#report').close()});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='jump'){save();if(t.value==='call'){S.left=1200}if(t.value==='end')S.reported=0;go(t.value)}
+ else if(t.name==='val'&&$$('[name=val]:checked').length>3){t.checked=false;setTimeout(()=>err('중요하게 생각하는 것은 3개까지 고를 수 있습니다.'))}
+ else if(t.id==='fr'||t.id==='fw'){S.fReg=$('#fr').value;S.fWhen=$('#fw').value;const id=t.id;render(false);$('#'+id).focus()}});
+document.addEventListener('input',()=>{if($('.err'))err('')});
+addEventListener('hashchange',()=>{if($('#report').open)$('#report').close();render()});
+render(false);
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@ h1:focus{outline:none}
 .demo select{min-height:40px;border-radius:10px;border:1px solid #8F7CC9;background:#fff;color:var(--ink);padding:0 10px}
 .app{max-width:520px;margin:0 auto;min-height:calc(100vh - 56px);background:var(--pale);padding:16px 20px 48px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
-.bar a{color:inherit;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-.03em;min-height:44px;display:flex;align-items:center}
+.bar a{color:inherit;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-.03em;min-height:44px;display:flex;align-items:center;gap:10px}
 .back{background:none;border:0;padding:0 4px;min-height:44px;font-weight:700;color:var(--violet)}
 .steps{display:flex;gap:6px;margin:8px 0 28px;padding:0;list-style:none}
 .steps li{flex:1;height:6px;border-radius:3px;background:var(--lilac)}
@@ -93,9 +93,9 @@ dialog{border:0;border-radius:24px;padding:24px;max-width:440px;width:calc(100% 
 dialog::backdrop{background:rgba(43,26,99,.6)}
 dialog h2{margin-top:0}
 </style>
-<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest?v=2" crossorigin="use-credentials">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png?v=2">
 <meta name="apple-mobile-web-app-title" content="다이렉트매칭">
 </head>
 <body>
@@ -130,7 +130,7 @@ const partner=()=>P.find(p=>p.id===S.to)||P[0];
 const face=(c)=>`<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="78" fill="${c}"/><g fill="none" stroke="#2B1A63" stroke-width="7" stroke-linecap="round"><path d="M40 71q13 14 26 0M94 71q13 14 26 0M66 107q14 12 28 0"/></g></svg>`;
 const chips=(name,list,sel,type)=>`<div class="chips">${list.map(x=>`<label><input type="${type}" name="${name}" value="${esc(x)}" ${(Array.isArray(sel)?sel.includes(x):sel===x)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
 const opts=(list,sel,first)=>`<option value="">${first}</option>`+list.map(x=>`<option ${String(sel)===String(x)?'selected':''}>${esc(x)}</option>`).join('');
-const head=(n,back)=>`<div class="bar"><a href="index.html">다이렉트 매칭</a>${back?`<button class="back" data-go="${back}">이전</button>`:''}</div><ol class="steps" aria-label="다섯 단계 가운데 ${n}단계">${[1,2,3,4,5].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
+const head=(n,back)=>`<div class="bar"><a href="index.html"><svg viewBox="0 0 512 512" width="40" height="40" style="display: block; flex: none" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#5B2FD6"/><g transform="translate(0 26)"><g fill="none" stroke-width="35" stroke-linecap="round"><path stroke="#CDB9FF" d="M107 120v50M157 88v132M206 88v180"/><path stroke="#FFFFFF" d="M256 118v188"/><path stroke="#FF9CC2" d="M306 88v180M355 88v132M405 120v50"/></g><path d="M146.0 341.6Q256 400.1 366.0 341.6" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round"/><g fill="#FFFFFF"><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(133.6 318) rotate(28)"/><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(378.4 318) rotate(-28)"/></g></g></svg>다이렉트 매칭</a>${back?`<button class="back" data-go="${back}">이전</button>`:''}</div><ol class="steps" aria-label="다섯 단계 가운데 ${n}단계">${[1,2,3,4,5].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
 const topicBox=()=>{const q=TOPIC[S.theme],n=Object.values(TOPIC).flat().filter(x=>S.done.includes(x)).length;
 return `<div class="thead"><b>이야깃거리</b><span class="meta" aria-live="polite">${n}개 이야기함</span></div><div class="themes" role="group" aria-label="테마">${Object.keys(TOPIC).map(k=>`<button data-theme="${k}" aria-pressed="${k===S.theme}">${k}</button>`).join('')}</div>
 <ul class="qs">${q.map(x=>`<li><label><input type="checkbox" name="q" value="${esc(x)}" ${S.done.includes(x)?'checked':''}><span>${x}</span></label></li>`).join('')}</ul><p class="hint">물어본 것은 눌러서 표시하세요. 표시는 나에게만 보입니다.</p>`};
@@ -246,6 +246,6 @@ document.addEventListener('input',()=>{if($('.err'))err('')});
 addEventListener('hashchange',()=>{if($('#report').open)$('#report').close();render()});
 render(false);
 </script>
-<script src="/install.js"></script>
+<script src="/install.js?v=2"></script>
 </body>
 </html>

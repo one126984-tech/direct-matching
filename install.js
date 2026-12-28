@@ -23,7 +23,7 @@
     var g=guide(),d=document.createElement('dialog');
     d.setAttribute('aria-labelledby','ins-t');
     d.style.cssText="border:0;border-radius:24px;padding:26px 24px;width:calc(100% - 32px);max-width:440px;box-sizing:border-box;background:#fff;color:#2B1A63;font:500 17px/1.6 'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all";
-    d.innerHTML='<div style="display:flex;align-items:center;gap:14px"><img src="/icon-192.png" alt="" width="56" height="56" style="border-radius:14px"><h2 id="ins-t" style="margin:0;font-size:23px;line-height:1.3;font-weight:900;letter-spacing:-.04em">휴대폰에 앱처럼 추가하기</h2></div>'+
+    d.innerHTML='<div style="display:flex;align-items:center;gap:14px"><img src="/icon-192.png?v=2" alt="" width="56" height="56" style="border-radius:14px"><h2 id="ins-t" style="margin:0;font-size:23px;line-height:1.3;font-weight:900;letter-spacing:-.04em">휴대폰에 앱처럼 추가하기</h2></div>'+
       '<p style="margin:16px 0 0">바탕화면에 다이렉트 매칭 아이콘이 생겨 바로 열 수 있습니다. '+g.sub+'</p><ol style="margin:14px 0 6px;padding-left:24px">'+g.steps.map(function(t){return '<li style="padding:6px 0">'+t+'</li>'}).join('')+'</ol>'+
       (g.kakao?'<a href="kakaotalk://web/openExternal?url='+encodeURIComponent(HOME)+'" style="'+B+'background:#5B2FD6;color:#fff">다른 인터넷 앱으로 열기</a>':'')+
       (g.copy?'<button type="button" data-c style="'+B+'background:#fff;color:#2B1A63;border:2px solid #CBBDEB">주소 복사하기</button>':'')+

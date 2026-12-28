@@ -93,6 +93,10 @@ dialog{border:0;border-radius:24px;padding:24px;max-width:440px;width:calc(100% 
 dialog::backdrop{background:rgba(43,26,99,.6)}
 dialog h2{margin-top:0}
 </style>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="다이렉트매칭">
 </head>
 <body>
 <div class="demo"><span>미리 체험하는 화면입니다. 입력한 내용은 저장되거나 전송되지 않으며, 아직 회원을 받지 않습니다.</span>
@@ -242,5 +246,6 @@ document.addEventListener('input',()=>{if($('.err'))err('')});
 addEventListener('hashchange',()=>{if($('#report').open)$('#report').close();render()});
 render(false);
 </script>
+<script src="/install.js"></script>
 </body>
 </html>

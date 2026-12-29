@@ -137,10 +137,19 @@ async function api(action,data={}){
 }
 const face=c=>`<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="78" fill="${c}"/><g fill="none" stroke="#2B1A63" stroke-width="7" stroke-linecap="round"><path d="M40 71q13 14 26 0M94 71q13 14 26 0M66 107q14 12 28 0"/></g></svg>`;
 const tone=s=>s==='여'?'#B79BFF':'#FFC1D8';
-const chips=(name,list,type)=>`<div class="chips">${list.map(x=>`<label><input type="${type}" name="${name}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join('')}</div>`;
-const opts=list=>'<option value="">고르세요</option>'+list.map(x=>`<option>${esc(x)}</option>`).join('');
+const chips=(name,list,type,sel)=>`<div class="chips">${list.map(x=>`<label><input type="${type}" name="${name}" value="${esc(x)}" ${[].concat(sel??[]).includes(x)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
+const opts=(list,sel)=>'<option value="">고르세요</option>'+list.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
 const head=n=>`<div class="bar"><a href="call.html"><svg viewBox="0 0 512 512" width="40" height="40" style="display: block; flex: none" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#5B2FD6"/><g transform="translate(0 26)"><g fill="none" stroke-width="35" stroke-linecap="round"><path stroke="#CDB9FF" d="M107 120v50M157 88v132M206 88v180"/><path stroke="#FFFFFF" d="M256 118v188"/><path stroke="#FF9CC2" d="M306 88v180M355 88v132M405 120v50"/></g><path d="M146.0 341.6Q256 400.1 366.0 341.6" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round"/><g fill="#FFFFFF"><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(133.6 318) rotate(28)"/><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(378.4 318) rotate(-28)"/></g></g></svg>다이렉트 매칭</a><span class="meta">통화 시험</span></div><ol class="steps" aria-label="네 단계 가운데 ${n}단계">${[1,2,3,4].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
 const topicBox=()=>`<div class="thead"><b>이야깃거리</b><span class="meta">${S.done.length}개 이야기함</span></div><div class="themes" role="group" aria-label="테마">${Object.keys(TOPIC).map(k=>`<button data-theme="${k}" aria-pressed="${k===S.theme}">${k}</button>`).join('')}</div><ul class="qs">${TOPIC[S.theme].map(x=>`<li><label><input type="checkbox" name="q" value="${esc(x)}" ${S.done.includes(x)?'checked':''}><span>${x}</span></label></li>`).join('')}</ul><p class="hint">물어본 것은 눌러서 표시하세요. 표시는 나에게만 보입니다.</p>`;
+const about=m=>`<label class="f" for="region">사는 지역</label><select class="f" id="region">${opts(REG,m.region)}</select>
+<h2>나를 소개합니다 (선택)</h2>
+<fieldset style="margin-top:0"><legend>결혼은 언제쯤 생각하세요?</legend>${chips('when',WHEN,'radio',m.when)}</fieldset>
+<fieldset><legend>중요하게 생각하는 것 (3개까지)</legend>${chips('vals',VAL,'checkbox',m.vals)}</fieldset>
+<label class="f" for="intro">한 줄 소개</label><textarea id="intro" maxlength="60">${esc(m.intro)}</textarea><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p>
+<fieldset><legend>통화할 수 있는 요일</legend>${chips('days',DAY,'checkbox',m.days)}</fieldset>
+<fieldset><legend>통화할 수 있는 시간</legend>${chips('times',TIME,'checkbox',m.times)}</fieldset>
+<label class="f" for="timeEtc">그 밖의 시간</label><input type="text" id="timeEtc" maxlength="30" placeholder="예: 평일 점심 12시 반" value="${esc(m.timeEtc)}">`;
+const aboutData=()=>{const g=n=>$$(`[name=${n}]:checked`).map(e=>e.value);return{region:$('#region').value,intro:$('#intro').value,timeEtc:$('#timeEtc').value,when:g('when')[0]||'',vals:g('vals'),days:g('days'),times:g('times')}};
 const slot=p=>{const d=p.days.includes(ANY),t=p.times.includes(ANY);return d&&t?ANY:[d?'요일은 '+ANY:p.days.join('·'),t?'시간은 '+ANY:p.times.join(', '),p.timeEtc].filter(Boolean).join(' / ')};
 const inApp=/KAKAOTALK/i.test(navigator.userAgent);
 
@@ -151,14 +160,7 @@ ${inApp?`<div class="note"><b>카카오톡 안에서는 통화가 안 될 수 �
 <label class="f" for="nick">닉네임</label><input type="text" id="nick" maxlength="8" autocomplete="off"><p class="hint">8자까지. 실명은 쓰지 마세요.</p>
 <label class="f" for="birth">태어난 해</label><select class="f" id="birth">${opts(Array.from({length:year-20-1940+1},(_,i)=>year-20-i))}</select><p class="hint">상대에게는 연령대만 보입니다.</p>
 <fieldset><legend>성별</legend>${chips('sex',['여','남'],'radio')}</fieldset>
-<label class="f" for="region">사는 지역</label><select class="f" id="region">${opts(REG)}</select>
-<h2>나를 소개합니다 (선택)</h2>
-<fieldset style="margin-top:0"><legend>결혼은 언제쯤 생각하세요?</legend>${chips('when',WHEN,'radio')}</fieldset>
-<fieldset><legend>중요하게 생각하는 것 (3개까지)</legend>${chips('vals',VAL,'checkbox')}</fieldset>
-<label class="f" for="intro">한 줄 소개</label><textarea id="intro" maxlength="60"></textarea><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p>
-<fieldset><legend>통화할 수 있는 요일</legend>${chips('days',DAY,'checkbox')}</fieldset>
-<fieldset><legend>통화할 수 있는 시간</legend>${chips('times',TIME,'checkbox')}</fieldset>
-<label class="f" for="timeEtc">그 밖의 시간</label><input type="text" id="timeEtc" maxlength="30" placeholder="예: 평일 점심 12시 반">
+${about({})}
 <div style="margin-top:20px"><label class="check"><input type="checkbox" id="agree1"><span>통화 기능을 확인하는 무료 시험이며, 적은 내용이 시험 참가자에게 보이는 데 동의합니다. (필수)</span></label>
 <label class="check"><input type="checkbox" id="agree2"><span>안전을 위해 통화한 상대와 시각, 통화 뒤 평가를 회사가 보관하는 데 동의합니다. 통화 내용은 녹음하지 않습니다. (필수)</span></label></div>
 <p class="err" role="alert"></p><button class="btn" data-act="join">들어가기</button>`,
@@ -170,7 +172,9 @@ const top=S.live?`<div class="inv" style="text-align:center"><b>${esc(S.live.nic
 +(o&&o.status==='pending'?`<div class="inv"><div class="name">${esc(o.nick)}님의 답을 기다리고 있습니다</div><p class="hint">3분 안에 답이 없으면 자동으로 취소됩니다.</p><button class="btn line" data-cancel="${o.id}">신청 취소</button></div>`:'');
 return head(2)+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1><p class="lead">이 화면을 열어 두어야 신청을 받을 수 있습니다.</p><p class="err" role="alert">${esc(S.msg)}</p><div aria-live="polite">${top}</div>
 <h2>지금 통화할 수 있는 분</h2>${on.length?on.map(card).join(''):'<p class="lead" style="margin:0">아직 들어온 분이 없습니다. 들어오면 바로 나타납니다.</p>'}
-${off.length?'<h2>지금은 자리에 없는 분</h2>'+off.map(card).join(''):''}<p class="hint" style="margin-top:28px">내 닉네임: ${esc(S.me.nick)}</p>`},
+${off.length?'<h2>지금은 자리에 없는 분</h2>'+off.map(card).join(''):''}<h2>내 정보</h2><div class="row" style="padding-top:0"><div><b>${esc(S.me.nick)}</b><small>${esc(slot(S.me)||'통화할 수 있는 시간을 정하지 않았습니다')}</small></div><button class="btn small line" data-act="edit">고치기</button></div>`},
+
+edit:()=>head(2)+`<h1 tabindex="-1">내 정보 고치기</h1><p class="lead">고치는 동안에는 통화 신청을 받지 않습니다. 닉네임, 태어난 해, 성별은 바꿀 수 없습니다.</p>${about(S.me)}<p class="err" role="alert"></p><button class="btn" data-act="save">저장하기</button><button class="btn line" data-act="home">고치지 않고 돌아가기</button>`,
 
 call:()=>head(3)+`<h1 tabindex="-1" style="font-size:24px">눈을 감고, 천천히 들어 보세요</h1>
 <div class="call" id="cb"><div>${esc(S.other)}님과의 통화</div><div class="time" id="tm" role="timer">연결 중</div><div class="net" id="net" role="status">마이크를 켜고 있습니다</div>
@@ -263,11 +267,12 @@ async function finish(reason){
  if(ok)show('after');else home('통화가 연결되지 않고 끝났습니다.');
 }
 const A={
- async join(){const g=n=>$$(`[name=${n}]:checked`).map(e=>e.value),d={};
-  for(const k of['code','nick','birth','region','intro','timeEtc'])d[k]=$('#'+k).value;
-  d.sex=g('sex')[0]||'';d.when=g('when')[0]||'';for(const k of['vals','days','times'])d[k]=g(k);d.agree1=$('#agree1').checked;d.agree2=$('#agree2').checked;
+ async join(){const d=aboutData();for(const k of['code','nick','birth'])d[k]=$('#'+k).value;
+  d.sex=$('[name=sex]:checked')?.value||'';d.agree1=$('#agree1').checked;d.agree2=$('#agree2').checked;
   await api('join',d);await home()},
  home(){return home()},
+ edit(){show('edit')},
+ async save(){await api('edit',aboutData());await home('내 정보를 고쳤습니다.')},
  start(){S.msg='';return start()},
  async drop(){if(S.live.endsAt){const j=await api('start',{id:S.live.id});S.other=S.live.nick;S.callId=j.callId;await api('hang',{callId:j.callId});show('after');return}
   try{const j=await api('start',{id:S.live.id});await api('hang',{callId:j.callId})}catch{}await home('통화를 취소했습니다.')},

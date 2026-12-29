@@ -119,6 +119,15 @@ function make({ q, appId, cert, buildToken }) {
       if (!r) throw new Bad('이미 신청했습니다. 잠시만 기다려 주세요.');
       return { id: r.id };
     },
+    async edit(b, me) {
+      const intro = str(b.intro, 60), etc = str(b.timeEtc, 30);
+      if (contact(intro) || contact(etc)) throw new Bad('전화번호나 메신저 아이디는 적을 수 없습니다.');
+      if (!REG.includes(b.region)) throw new Bad('사는 지역을 골라 주세요.');
+      await q(`update members set region=$2, marry_when=$3, vals=$4, intro=$5, days=$6, times=$7, time_etc=$8 where id=$1`,
+        [me.id, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
+          anyOf(pick(b.days, DAY)), anyOf(pick(b.times, TIME)), etc || null]);
+      return { ok: true };
+    },
     async cancel(b, me) {
       await q(`update call_requests r set status='cancelled' where id=$1 and from_member=$2 and (status='pending'
         or (status='accepted' and not exists (select 1 from calls c where c.request_id=r.id)))`, [uuid(b.id), me.id]);

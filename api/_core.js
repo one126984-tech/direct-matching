@@ -4,8 +4,9 @@ const crypto = require('crypto');
 const REG = ['김포', '일산', '파주', '인천', '부천', '서울', '그 밖의 지역'];
 const WHEN = ['1년 안에', '2~3년 안에', '좋은 사람을 만나면'];
 const VAL = ['대화가 잘 통하기', '생활비 감각', '아이 계획', '집안일 나누기', '각자의 시간', '가족과의 거리', '건강한 생활'];
-const DAY = ['월', '화', '수', '목', '금', '토', '일'];
-const TIME = ['오후 2시', '오후 4시', '저녁 7시', '저녁 8시', '저녁 9시'];
+const ANY = '아무 때나 좋음';
+const DAY = [ANY, '월', '화', '수', '목', '금', '토', '일'];
+const TIME = [ANY, '오후 2시', '오후 4시', '저녁 7시', '저녁 8시', '저녁 9시'];
 const WHY = ['돈이나 투자를 권했어요', '성적인 말이나 욕을 했어요', '연락처를 억지로 물었어요', '미혼이 아닌 것 같아요', '그 밖의 이유'];
 const LV = ['그래요', '보통', '아니에요'];
 const CALL_SEC = 20 * 60;
@@ -15,6 +16,7 @@ class Bad extends Error { constructor(msg, status = 400) { super(msg); this.stat
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const pick = (v, list) => (Array.isArray(v) ? [...new Set(v)].filter(x => list.includes(x)) : []);
+const anyOf = a => (a.includes(ANY) ? [ANY] : a);
 const uuid = v => { if (typeof v !== 'string' || !/^[0-9a-f-]{36}$/i.test(v)) throw new Bad('잘못된 요청입니다.'); return v; };
 const contact = t => /\d[\d\s.\-]{6,}\d|01[016789]|카톡|카카오|텔레그램|라인\s*아이디|인스타|@|https?:|www\./i.test(t);
 
@@ -74,7 +76,7 @@ function make({ q, appId, cert, buildToken }) {
             select id,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),now(),now() from i returning id)
           insert into sessions (token_hash,member_id,expires_at) select $12,id,now()+interval '60 days' from m returning member_id`,
           [sha(code), nick, birth, b.sex, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
-            pick(b.days, DAY), pick(b.times, TIME), etc || null, sha(token)]);
+            anyOf(pick(b.days, DAY)), anyOf(pick(b.times, TIME)), etc || null, sha(token)]);
       } catch (e) { if (e.code === '23505') throw new Bad('이미 쓰고 있는 닉네임입니다.'); throw e; }
       if (!rows.length) throw new Bad('초대 코드가 맞지 않거나 이미 쓴 코드입니다.');
       return { ok: true, _session: token };

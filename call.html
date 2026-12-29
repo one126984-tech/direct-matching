@@ -113,7 +113,8 @@ const year=new Date().getFullYear();
 const REG=['김포','일산','파주','인천','부천','서울','그 밖의 지역'];
 const WHEN=['1년 안에','2~3년 안에','좋은 사람을 만나면'];
 const VAL=['대화가 잘 통하기','생활비 감각','아이 계획','집안일 나누기','각자의 시간','가족과의 거리','건강한 생활'];
-const DAY=['월','화','수','목','금','토','일'], TIME=['오후 2시','오후 4시','저녁 7시','저녁 8시','저녁 9시'];
+const ANY='아무 때나 좋음';
+const DAY=[ANY,'월','화','수','목','금','토','일'], TIME=[ANY,'오후 2시','오후 4시','저녁 7시','저녁 8시','저녁 9시'];
 const TOPIC={
 '일상':['쉬는 날 아침은 어떻게 보내세요?','퇴근하고 가장 먼저 하는 일은요?','요즘 나를 가장 웃게 한 일은요?','혼자 있을 때와 같이 있을 때, 언제가 더 편하세요?','하루 중 가장 좋아하는 시간은 언제예요?'],
 '결혼':['결혼해도 꼭 지키고 싶은 한 가지는요?','어떤 모습의 부부가 좋아 보이세요?','결혼을 생각하게 된 계기가 있으세요?','결혼식은 어떻게 하고 싶으세요?','같이 산다면 어디에서 살고 싶으세요?'],
@@ -140,6 +141,7 @@ const chips=(name,list,type)=>`<div class="chips">${list.map(x=>`<label><input t
 const opts=list=>'<option value="">고르세요</option>'+list.map(x=>`<option>${esc(x)}</option>`).join('');
 const head=n=>`<div class="bar"><a href="call.html"><svg viewBox="0 0 512 512" width="40" height="40" style="display: block; flex: none" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#5B2FD6"/><g transform="translate(0 26)"><g fill="none" stroke-width="35" stroke-linecap="round"><path stroke="#CDB9FF" d="M107 120v50M157 88v132M206 88v180"/><path stroke="#FFFFFF" d="M256 118v188"/><path stroke="#FF9CC2" d="M306 88v180M355 88v132M405 120v50"/></g><path d="M146.0 341.6Q256 400.1 366.0 341.6" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round"/><g fill="#FFFFFF"><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(133.6 318) rotate(28)"/><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(378.4 318) rotate(-28)"/></g></g></svg>다이렉트 매칭</a><span class="meta">통화 시험</span></div><ol class="steps" aria-label="네 단계 가운데 ${n}단계">${[1,2,3,4].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
 const topicBox=()=>`<div class="thead"><b>이야깃거리</b><span class="meta">${S.done.length}개 이야기함</span></div><div class="themes" role="group" aria-label="테마">${Object.keys(TOPIC).map(k=>`<button data-theme="${k}" aria-pressed="${k===S.theme}">${k}</button>`).join('')}</div><ul class="qs">${TOPIC[S.theme].map(x=>`<li><label><input type="checkbox" name="q" value="${esc(x)}" ${S.done.includes(x)?'checked':''}><span>${x}</span></label></li>`).join('')}</ul><p class="hint">물어본 것은 눌러서 표시하세요. 표시는 나에게만 보입니다.</p>`;
+const slot=p=>{const d=p.days.includes(ANY),t=p.times.includes(ANY);return d&&t?ANY:[d?'요일은 '+ANY:p.days.join('·'),t?'시간은 '+ANY:p.times.join(', '),p.timeEtc].filter(Boolean).join(' / ')};
 const inApp=/KAKAOTALK/i.test(navigator.userAgent);
 
 const V={
@@ -162,7 +164,7 @@ ${inApp?`<div class="note"><b>카카오톡 안에서는 통화가 안 될 수 �
 <p class="err" role="alert"></p><button class="btn" data-act="join">들어가기</button>`,
 
 home:()=>{const on=S.list.filter(p=>p.online),off=S.list.filter(p=>!p.online),o=S.out;
-const card=p=>`<article class="who ${p.online?'':'off'}"><div class="top">${face(tone(p.sex))}<div><div class="name">${esc(p.nick)}</div><div class="meta">${esc(p.age)}, ${esc(p.region)}</div>${p.when?`<div class="meta">결혼은 ${esc(p.when)}</div>`:''}</div></div>${p.intro?`<p class="say">${esc(p.intro)}</p>`:''}<div class="tags">${esc(p.vals.join(', '))}</div>${p.online?`<button class="btn small" data-ask="${p.id}">통화 신청하기</button>`:`<div class="meta">${esc([p.days.join('·'),p.times.join(', '),p.timeEtc].filter(Boolean).join(' / ')||'지금은 자리에 없습니다')}</div>`}</article>`;
+const card=p=>`<article class="who ${p.online?'':'off'}"><div class="top">${face(tone(p.sex))}<div><div class="name">${esc(p.nick)}</div><div class="meta">${esc(p.age)}, ${esc(p.region)}</div>${p.when?`<div class="meta">결혼은 ${esc(p.when)}</div>`:''}</div></div>${p.intro?`<p class="say">${esc(p.intro)}</p>`:''}<div class="tags">${esc(p.vals.join(', '))}</div>${p.online?`<button class="btn small" data-ask="${p.id}">통화 신청하기</button>`:`<div class="meta">${esc(slot(p)||'지금은 자리에 없습니다')}</div>`}</article>`;
 const top=S.live?`<div class="inv" style="text-align:center"><b>${esc(S.live.nick)}님과 연결되었습니다</b><div>두 분의 통화 비번</div><div class="code">${S.live.pass}</div><p class="hint">상대 화면에도 같은 번호가 보입니다.</p><button class="btn" data-act="start">${S.live.endsAt?'통화로 돌아가기':'통화 시작하기'}</button><button class="btn line" data-act="drop">${S.live.endsAt?'통화 끝내기':'취소'}</button></div>`
 :S.inbox.map(x=>`<div class="inv"><div class="name">${esc(x.nick)}님이 통화를 신청했습니다</div><div class="meta">${esc(x.age)}, ${esc(x.region)}</div>${x.intro?`<p class="say">${esc(x.intro)}</p>`:''}<div class="two"><button class="btn" data-yes="${x.id}">수락하기</button><button class="btn line" data-no="${x.id}">다음에요</button></div></div>`).join('')
 +(o&&o.status==='pending'?`<div class="inv"><div class="name">${esc(o.nick)}님의 답을 기다리고 있습니다</div><p class="hint">3분 안에 답이 없으면 자동으로 취소됩니다.</p><button class="btn line" data-cancel="${o.id}">신청 취소</button></div>`:'');
@@ -294,6 +296,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.name==='q'){S.done=t.checked?[...S.done,t.value]:S.done.filter(x=>x!==t.value);$('#tb .thead span').textContent=S.done.length+'개 이야기함'}
+ else if((t.name==='days'||t.name==='times')&&t.checked)$$(`[name=${t.name}]:checked`).forEach(x=>{if(x!==t&&(t.value===ANY||x.value===ANY))x.checked=false});
  else if(t.name==='vals'&&$$('[name=vals]:checked').length>3)t.checked=false});
 AgoraRTC.setLogLevel(3);try{AgoraRTC.disableLogUpload()}catch{}
 home();

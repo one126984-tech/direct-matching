@@ -1,0 +1,10 @@
+{
+  "name": "direct-matching",
+  "private": true,
+  "version": "1.0.0",
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
+    "agora-token": "2.0.7"
+  }
+}

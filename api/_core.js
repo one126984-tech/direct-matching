@@ -1,0 +1,200 @@
+// 다이렉트 매칭 시험 통화 서버. q(sql, params)는 결과 행 배열을 돌려준다.
+const crypto = require('crypto');
+
+const REG = ['김포', '일산', '파주', '인천', '부천', '서울', '그 밖의 지역'];
+const WHEN = ['1년 안에', '2~3년 안에', '좋은 사람을 만나면'];
+const VAL = ['대화가 잘 통하기', '생활비 감각', '아이 계획', '집안일 나누기', '각자의 시간', '가족과의 거리', '건강한 생활'];
+const DAY = ['월', '화', '수', '목', '금', '토', '일'];
+const TIME = ['오후 2시', '오후 4시', '저녁 7시', '저녁 8시', '저녁 9시'];
+const WHY = ['돈이나 투자를 권했어요', '성적인 말이나 욕을 했어요', '연락처를 억지로 물었어요', '미혼이 아닌 것 같아요', '그 밖의 이유'];
+const LV = ['그래요', '보통', '아니에요'];
+const CALL_SEC = 20 * 60;
+const COOKIE = 'dm_s';
+
+class Bad extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const pick = (v, list) => (Array.isArray(v) ? [...new Set(v)].filter(x => list.includes(x)) : []);
+const uuid = v => { if (typeof v !== 'string' || !/^[0-9a-f-]{36}$/i.test(v)) throw new Bad('잘못된 요청입니다.'); return v; };
+const contact = t => /\d[\d\s.\-]{6,}\d|01[016789]|카톡|카카오|텔레그램|라인\s*아이디|인스타|@|https?:|www\./i.test(t);
+
+// 진행 중인 신청: 수락 뒤 10분 안에 시작했고, 끝나지 않은 통화
+const LIVE = `r.status='accepted' and c.ended_at is null and (
+  (c.id is null and r.answered_at > now() - interval '10 minutes')
+  or (c.ends_at is null and c.created_at > now() - interval '10 minutes')
+  or c.ends_at > now())`;
+
+function make({ q, appId, cert, buildToken }) {
+  const passOf = id => String(crypto.createHmac('sha256', cert).update('pass:' + id).digest().readUInt32BE(0) % 10000).padStart(4, '0');
+  const age = y => { const a = new Date().getFullYear() - y, d = Math.floor(a / 10) * 10, r = a % 10; return `${d}대 ${r < 4 ? '초반' : r < 7 ? '중반' : '후반'}`; };
+  const card = m => ({ id: m.id, nick: m.nickname, sex: m.sex, age: age(m.birth_year), region: m.region, when: m.marry_when, intro: m.intro, vals: m.vals, days: m.days, times: m.times, timeEtc: m.time_etc });
+
+  async function who(token) {
+    if (!token) return null;
+    const [m] = await q(`update members m set last_seen_at=now() from sessions s
+      where s.token_hash=$1 and s.expires_at>now() and s.member_id=m.id and m.status='active' returning m.*`, [sha(token)]);
+    return m || null;
+  }
+
+  async function live(me) {
+    const [r] = await q(`select r.id, r.from_member, r.to_member, c.id call_id, c.ends_at, o.nickname, o.sex
+      from call_requests r left join calls c on c.request_id=r.id
+      join members o on o.id = case when r.from_member=$1 then r.to_member else r.from_member end
+      where (r.from_member=$1 or r.to_member=$1) and ${LIVE} order by r.answered_at desc limit 1`, [me.id]);
+    return r;
+  }
+
+  async function mine(me, callId) {
+    const [c] = await q(`select c.*, r.from_member, r.to_member from calls c join call_requests r on r.id=c.request_id
+      where c.id=$1 and (r.from_member=$2 or r.to_member=$2)`, [uuid(callId), me.id]);
+    if (!c) throw new Bad('통화를 찾을 수 없습니다.', 404);
+    c.other = c.from_member === me.id ? c.to_member : c.from_member;
+    return c;
+  }
+
+  const open = {
+    async join(b) {
+      const code = str(b.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const nick = str(b.nick, 20), birth = Number(b.birth), intro = str(b.intro, 60), etc = str(b.timeEtc, 30);
+      const Y = new Date().getFullYear();
+      if (!code) throw new Bad('초대 코드를 적어 주세요.');
+      if (!nick || [...nick].length > 8) throw new Bad('닉네임을 8자 안으로 적어 주세요.');
+      if (contact(nick) || contact(intro) || contact(etc)) throw new Bad('전화번호나 메신저 아이디는 적을 수 없습니다.');
+      if (!Number.isInteger(birth) || birth < 1940 || birth > Y - 20) throw new Bad('태어난 해를 골라 주세요.');
+      if (!['여', '남'].includes(b.sex)) throw new Bad('성별을 골라 주세요.');
+      if (!REG.includes(b.region)) throw new Bad('사는 지역을 골라 주세요.');
+      if (b.agree1 !== true || b.agree2 !== true) throw new Bad('필수 동의 두 가지를 확인해 주세요.');
+      const [dup] = await q('select 1 from members where nickname=$1', [nick]);
+      if (dup) throw new Bad('이미 쓰고 있는 닉네임입니다.');
+      const token = crypto.randomBytes(32).toString('hex');
+      let rows;
+      try {
+        rows = await q(`with i as (update invites set used_at=now() where code_hash=$1 and used_at is null and expires_at>now() returning id),
+          m as (insert into members (invite_id,nickname,birth_year,sex,region,marry_when,vals,intro,days,times,time_etc,agreed_terms_at,agreed_records_at,last_seen_at)
+            select id,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),now(),now() from i returning id)
+          insert into sessions (token_hash,member_id,expires_at) select $12,id,now()+interval '60 days' from m returning member_id`,
+          [sha(code), nick, birth, b.sex, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
+            pick(b.days, DAY), pick(b.times, TIME), etc || null, sha(token)]);
+      } catch (e) { if (e.code === '23505') throw new Bad('이미 쓰고 있는 닉네임입니다.'); throw e; }
+      if (!rows.length) throw new Bad('초대 코드가 맞지 않거나 이미 쓴 코드입니다.');
+      return { ok: true, _session: token };
+    },
+  };
+
+  const need = {
+    async state(b, me) {
+      const l = await live(me);
+      const inbox = await q(`select r.id, m.nickname nick, m.sex, m.birth_year, m.region, m.intro from call_requests r join members m on m.id=r.from_member
+        where r.to_member=$1 and r.status='pending' and r.expires_at>now() and m.status='active'
+          and not exists (select 1 from blocks k where (k.member_id=$1 and k.blocked_id=m.id) or (k.member_id=m.id and k.blocked_id=$1))
+        order by r.created_at limit 5`, [me.id]);
+      const [out] = await q(`select r.id, r.to_member "to", m.nickname nick, case when r.status='pending' and r.expires_at<=now() then 'expired' else r.status end status
+        from call_requests r join members m on m.id=r.to_member where r.from_member=$1 order by r.created_at desc limit 1`, [me.id]);
+      return {
+        me: card(me), out: out || null,
+        inbox: inbox.map(x => ({ id: x.id, nick: x.nick, sex: x.sex, age: age(x.birth_year), region: x.region, intro: x.intro })),
+        live: l ? { id: l.id, nick: l.nickname, sex: l.sex, pass: passOf(l.id), endsAt: l.ends_at } : null,
+      };
+    },
+    async list(b, me) {
+      const rows = await q(`select m.*, coalesce(m.last_seen_at > now() - interval '20 seconds', false) online from members m
+        where m.id<>$1 and m.sex<>$2 and m.status='active'
+          and not exists (select 1 from blocks k where (k.member_id=$1 and k.blocked_id=m.id) or (k.member_id=m.id and k.blocked_id=$1))
+        order by online desc, m.last_seen_at desc nulls last limit 60`, [me.id, me.sex]);
+      return { list: rows.map(m => ({ ...card(m), online: m.online })) };
+    },
+    async request(b, me) {
+      const to = uuid(b.to);
+      if (await live(me)) throw new Bad('이미 연결된 통화가 있습니다.');
+      const [t] = await q(`select m.id from members m where m.id=$1 and m.sex<>$3 and m.status='active' and m.last_seen_at > now() - interval '20 seconds'
+        and not exists (select 1 from blocks k where (k.member_id=$2 and k.blocked_id=m.id) or (k.member_id=m.id and k.blocked_id=$2))`, [to, me.id, me.sex]);
+      if (!t) throw new Bad('상대가 방금 나갔습니다. 다른 분을 골라 주세요.');
+      const [busy] = await q(`select 1 from call_requests r left join calls c on c.request_id=r.id where (r.from_member=$1 or r.to_member=$1) and ${LIVE}`, [to]);
+      if (busy) throw new Bad('상대가 다른 분과 통화 중입니다.');
+      await q(`update call_requests set status=case when expires_at<=now() then 'expired' else 'cancelled' end where from_member=$1 and status='pending'`, [me.id]);
+      const [r] = await q(`insert into call_requests (from_member,to_member,expires_at) values ($1,$2,now()+interval '3 minutes')
+        on conflict do nothing returning id`, [me.id, to]);
+      if (!r) throw new Bad('이미 신청했습니다. 잠시만 기다려 주세요.');
+      return { id: r.id };
+    },
+    async cancel(b, me) {
+      await q(`update call_requests r set status='cancelled' where id=$1 and from_member=$2 and (status='pending'
+        or (status='accepted' and not exists (select 1 from calls c where c.request_id=r.id)))`, [uuid(b.id), me.id]);
+      return { ok: true };
+    },
+    async respond(b, me) {
+      const yes = b.accept === true;
+      if (yes && await live(me)) throw new Bad('이미 연결된 통화가 있습니다.');
+      const [r] = await q(`update call_requests set status=$3, answered_at=now()
+        where id=$1 and to_member=$2 and status='pending' and expires_at>now() returning id`, [uuid(b.id), me.id, yes ? 'accepted' : 'declined']);
+      if (!r) throw new Bad('신청이 취소되었거나 시간이 지났습니다.');
+      return { ok: true };
+    },
+    async start(b, me) {
+      const id = uuid(b.id);
+      const [r] = await q(`select r.*, c.id call_id from call_requests r left join calls c on c.request_id=r.id
+        where r.id=$1 and (r.from_member=$2 or r.to_member=$2) and ${LIVE}`, [id, me.id]);
+      if (!r) throw new Bad('통화가 끝났거나 시간이 지났습니다. 다시 신청해 주세요.');
+      await q(`insert into calls (request_id,channel) values ($1,$2) on conflict (request_id) do nothing`, [id, 'dm-' + crypto.randomBytes(16).toString('hex')]);
+      const first = r.from_member === me.id;
+      const [c] = await q(`update calls set ${first ? 'from_joined_at=coalesce(from_joined_at,now())' : 'to_joined_at=coalesce(to_joined_at,now())'}
+        where request_id=$1 and ended_at is null returning *`, [id]);
+      if (!c) throw new Bad('통화가 끝났습니다.');
+      const uid = first ? 1 : 2;
+      const left = c.ends_at ? Math.max(5, Math.ceil((new Date(c.ends_at) - Date.now()) / 1000)) : 600 + CALL_SEC;
+      return { callId: c.id, appId, channel: c.channel, uid, token: buildToken(appId, cert, c.channel, uid, left + 10) };
+    },
+    async connected(b, me) {
+      const c = await mine(me, b.callId);
+      const [x] = await q(`update calls set connected_at=coalesce(connected_at,now()), ends_at=coalesce(ends_at,now()+make_interval(secs=>$2))
+        where id=$1 and ended_at is null and from_joined_at is not null and to_joined_at is not null returning ends_at`, [c.id, CALL_SEC]);
+      if (!x) throw new Bad('통화가 끝났습니다.');
+      return { left: Math.max(0, Math.round((new Date(x.ends_at) - Date.now()) / 1000)) };
+    },
+    async check(b, me) {
+      const c = await mine(me, b.callId);
+      return { ended: !!c.ended_at || (!!c.ends_at && new Date(c.ends_at) <= new Date()), connected: !!c.connected_at };
+    },
+    async hang(b, me) {
+      const c = await mine(me, b.callId);
+      const why = ['hangup', 'timeup', 'lost'].includes(b.reason) ? b.reason : 'hangup';
+      await q(`update calls set ended_at=now(), end_reason=$2 where id=$1 and ended_at is null`, [c.id, why]);
+      return { connected: !!c.connected_at };
+    },
+    async review(b, me) {
+      const c = await mine(me, b.callId);
+      if (!c.connected_at) throw new Bad('연결되지 않은 통화입니다.');
+      if (!['again', 'meet', 'stop'].includes(b.choice)) throw new Bad('세 가지 가운데 하나를 골라 주세요.');
+      const ratings = {};
+      for (let i = 0; i < 5; i++) { if (!LV.includes(b.ratings && b.ratings[i])) throw new Bad('상대방 평가 다섯 가지를 모두 골라 주세요.'); ratings[i] = b.ratings[i]; }
+      await q(`insert into reviews (call_id,member_id,choice,ratings,memo) values ($1,$2,$3,$4::jsonb,$5) on conflict do nothing`,
+        [c.id, me.id, b.choice, JSON.stringify(ratings), str(b.memo, 200) || null]);
+      return need.result(b, me);
+    },
+    async result(b, me) {
+      const c = await mine(me, b.callId);
+      const rows = await q('select member_id, choice from reviews where call_id=$1', [c.id]);
+      const a = rows.find(x => x.member_id === me.id), o = rows.find(x => x.member_id !== me.id);
+      return { mutual: a && o && a.choice !== 'stop' && a.choice === o.choice ? a.choice : null };
+    },
+    async report(b, me) {
+      const c = await mine(me, b.callId);
+      if (!WHY.includes(b.reason)) throw new Bad('이유를 골라 주세요.');
+      await q('insert into reports (call_id,reporter,target,reason) values ($1,$2,$3,$4)', [c.id, me.id, c.other, b.reason]);
+      await q('insert into blocks (member_id,blocked_id) values ($1,$2) on conflict do nothing', [me.id, c.other]);
+      await q(`update calls set ended_at=now(), end_reason='report' where id=$1 and ended_at is null`, [c.id]);
+      return { ok: true };
+    },
+  };
+
+  return async function run(body, token) {
+    const a = body && typeof body.action === 'string' ? body.action : '';
+    if (Object.hasOwn(open, a)) return open[a](body);
+    if (!Object.hasOwn(need, a)) throw new Bad('잘못된 요청입니다.');
+    const me = await who(token);
+    if (!me) throw new Bad('다시 들어와 주세요.', 401);
+    return need[a](body, me);
+  };
+}
+
+module.exports = { make, Bad, COOKIE, sha };

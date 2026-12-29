@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다이렉트 매칭 통화 시험</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#E2D8FF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800;900&display=swap">
+<style>
+:root{--ink:#2B1A63;--soft:#574A80;--lilac:#E2D8FF;--pale:#F7F3FF;--pink:#FF9CC2;--blush:#FFD3E2;--violet:#5B2FD6;--line:#CBBDEB;--red:#B0235F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--lilac);color:var(--ink);font:500 17px/1.6 'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+h1:focus{outline:none}
+.demo{background:var(--ink);color:#fff;font-size:15px;padding:8px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center}
+.demo select{min-height:40px;border-radius:10px;border:1px solid #8F7CC9;background:#fff;color:var(--ink);padding:0 10px}
+.app{max-width:520px;margin:0 auto;min-height:calc(100vh - 56px);background:var(--pale);padding:16px 20px 48px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+.bar a{color:inherit;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-.03em;min-height:44px;display:flex;align-items:center;gap:10px}
+.back{background:none;border:0;padding:0 4px;min-height:44px;font-weight:700;color:var(--violet)}
+.steps{display:flex;gap:6px;margin:8px 0 28px;padding:0;list-style:none}
+.steps li{flex:1;height:6px;border-radius:3px;background:var(--lilac)}
+.steps li.on{background:var(--violet)}
+h1{margin:0;font-size:32px;line-height:1.3;font-weight:900;letter-spacing:-.045em}
+h2{margin:36px 0 12px;font-size:21px;line-height:1.4;font-weight:800;letter-spacing:-.03em}
+.lead{margin:10px 0 0;color:var(--soft)}
+label.f,.lab{display:block;margin:24px 0 8px;font-weight:800}
+.hint{font-size:15px;color:var(--soft);margin:6px 0 0}
+input[type=text],select.f,textarea{width:100%;min-height:54px;border:2px solid var(--line);border-radius:14px;background:#fff;padding:12px 16px}
+textarea{min-height:104px;resize:vertical}
+fieldset{border:0;margin:24px 0 0;padding:0;min-width:0}
+legend{padding:0;margin:0 0 8px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chips span{display:flex;align-items:center;min-height:48px;padding:0 18px;border:2px solid var(--line);border-radius:24px;background:#fff;font-weight:700}
+.chips input:checked+span{background:var(--violet);border-color:var(--violet);color:#fff}
+.chips input:focus-visible+span{outline:3px solid var(--violet);outline-offset:3px}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;min-height:48px}
+.check input{width:24px;height:24px;margin:2px 0 0;accent-color:var(--violet);flex:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.row b{display:block;font-weight:800}
+.row small{font-size:15px;color:var(--soft)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;border:0;border-radius:29px;background:var(--violet);color:#fff;font-size:18px;font-weight:800;padding:8px 24px;margin-top:12px;text-decoration:none}
+.btn.line{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.btn.small{width:auto;min-height:46px;font-size:16px;padding:4px 18px;margin:0;flex:none}
+.btn.done{background:var(--lilac);color:var(--ink)}
+.btn.pink{background:var(--pink);color:var(--ink)}
+.err{margin:16px 0 0;font-weight:700;color:var(--red)}
+.err:empty{display:none}
+.note{background:var(--blush);border-radius:18px;padding:18px 20px;margin-top:24px}
+.note b{font-weight:800;font-size:19px;display:block}
+.who{background:#fff;border-radius:22px;padding:20px;margin-top:12px}
+.who .top{display:flex;gap:14px;align-items:center}
+.who .top svg{width:64px;height:64px;flex:none}
+.name{font-size:20px;font-weight:800;line-height:1.3}
+.meta{font-size:15px;color:var(--soft)}
+.say{margin:14px 0 0;font-size:18px;font-weight:600}
+.tags{margin:8px 0 16px;font-size:15px;color:var(--violet);font-weight:700}
+.call{background:var(--ink);color:#fff;border-radius:28px;padding:24px 22px;text-align:center;margin-top:16px}
+.time{font-size:46px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.call svg{width:100%;height:auto;margin:14px 0}
+.wave path{transform-box:fill-box;transform-origin:center;animation:w 1.1s ease-in-out infinite alternate}
+.wave path:nth-child(2n){animation-delay:-.4s}.wave path:nth-child(3n){animation-delay:-.75s}
+.mute .wave path{animation:none;transform:scaleY(.15)}
+@keyframes w{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.wave path{animation:none}}
+.topic{background:#fff;border-radius:22px;padding:22px;margin-top:14px}
+.topic .hint{margin:10px 0 0}
+.thead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.thead b{font-size:19px;font-weight:800}
+.themes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.themes button{min-height:46px;padding:0 17px;border:2px solid var(--line);border-radius:23px;background:#fff;font-weight:700}
+.themes button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.qs{list-style:none;margin:14px 0 0;padding:0}
+.qs li{border-top:1px solid var(--line)}
+.qs label{display:flex;gap:12px;align-items:center;min-height:56px;padding:10px 0;font-size:18px;line-height:1.45;font-weight:700;cursor:pointer}
+.qs input{width:26px;height:26px;margin:0;flex:none;accent-color:var(--violet)}
+.qs input:checked+span{color:var(--soft);font-weight:500;text-decoration:line-through}
+.chips .etc{flex:1 1 200px;width:auto;min-width:0;min-height:48px;border-radius:24px;padding:4px 18px}
+.chips .etc{position:static;opacity:1;height:auto;inset:auto;cursor:text}
+.etc::placeholder{color:var(--soft);opacity:1}
+.pick[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff}
+.rate{padding:0 0 18px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .btn{margin-top:14px}
+.code{font-size:44px;font-weight:900;letter-spacing:.14em;line-height:1.3;font-variant-numeric:tabular-nums}
+dialog{border:0;border-radius:24px;padding:24px;max-width:440px;width:calc(100% - 32px);color:inherit;background:#fff}
+dialog::backdrop{background:rgba(43,26,99,.6)}
+dialog h2{margin-top:0}
+.app{min-height:100vh}
+.inv{background:var(--blush);border-radius:22px;padding:20px;margin-top:16px}
+.off{opacity:.75}
+.dot{color:var(--violet);font-weight:800;font-size:15px}
+.net{min-height:24px;font-size:15px;color:#FFD3E2;font-weight:700}
+.btn:disabled{opacity:.55;cursor:default}
+</style>
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+</head>
+<body>
+<main class="app" id="app"><p class="lead">불러오는 중입니다.</p></main>
+<dialog id="report" aria-labelledby="rt"></dialog>
+<script src="/vendor/agora-rtc-4.25.0.js"></script>
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const year=new Date().getFullYear();
+const REG=['김포','일산','파주','인천','부천','서울','그 밖의 지역'];
+const WHEN=['1년 안에','2~3년 안에','좋은 사람을 만나면'];
+const VAL=['대화가 잘 통하기','생활비 감각','아이 계획','집안일 나누기','각자의 시간','가족과의 거리','건강한 생활'];
+const DAY=['월','화','수','목','금','토','일'], TIME=['오후 2시','오후 4시','저녁 7시','저녁 8시','저녁 9시'];
+const TOPIC={
+'일상':['쉬는 날 아침은 어떻게 보내세요?','퇴근하고 가장 먼저 하는 일은요?','요즘 나를 가장 웃게 한 일은요?','혼자 있을 때와 같이 있을 때, 언제가 더 편하세요?','하루 중 가장 좋아하는 시간은 언제예요?'],
+'결혼':['결혼해도 꼭 지키고 싶은 한 가지는요?','어떤 모습의 부부가 좋아 보이세요?','결혼을 생각하게 된 계기가 있으세요?','결혼식은 어떻게 하고 싶으세요?','같이 산다면 어디에서 살고 싶으세요?'],
+'돈':['아끼는 것과 아끼지 않는 것은 뭔가요?','생활비는 어떻게 나누면 좋을까요?','저축과 즐기기, 어느 쪽에 가까우세요?','큰돈을 쓸 때는 어떻게 정하세요?'],
+'마음':['다투고 나면 어떻게 푸는 편이세요?','서운할 때 바로 말하는 편이세요?','힘들 때 어떤 말을 들으면 힘이 나세요?','어떤 순간에 사랑받는다고 느끼세요?'],
+'가족':['가족과는 얼마나 자주 연락하세요?','부모님과는 어느 정도 거리로 살고 싶으세요?','아이에 대해서는 어떻게 생각하세요?','명절은 어떻게 보내고 싶으세요?'],
+'생활':['집안일 중에 제일 자신 있는 것은요?','집안일은 어떻게 나누면 좋을까요?','아침형이세요, 저녁형이세요?','정리와 청소는 얼마나 자주 하세요?','술과 담배는 어떠세요?'],
+'미래':['5년 뒤에는 어떻게 살고 있을까요?','일을 언제까지 하고 싶으세요?','같이 배워 보고 싶은 것이 있으세요?','나이 들어서 꼭 해 보고 싶은 일은요?']};
+const RATE=['대화가 편안했어요','예의를 지켰어요','제 이야기를 잘 들어 주었어요','결혼을 진지하게 생각하고 있어요','소개 글과 실제 이야기가 같았어요'], LV=['그래요','보통','아니에요'];
+const WHY=['돈이나 투자를 권했어요','성적인 말이나 욕을 했어요','연락처를 억지로 물었어요','미혼이 아닌 것 같아요','그 밖의 이유'];
+const S={view:'',me:null,list:[],inbox:[],out:null,live:null,theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
+let C=null, poll=0, busy=false, lastSig='';
+
+async function api(action,data={}){
+ let r,j;
+ try{r=await fetch('/api/app',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})});j=await r.json()}
+ catch{throw Object.assign(Error('인터넷 연결을 확인해 주세요.'),{status:0})}
+ if(!r.ok)throw Object.assign(Error(j.error||'다시 시도해 주세요.'),{status:r.status});
+ return j;
+}
+const face=c=>`<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="78" fill="${c}"/><g fill="none" stroke="#2B1A63" stroke-width="7" stroke-linecap="round"><path d="M40 71q13 14 26 0M94 71q13 14 26 0M66 107q14 12 28 0"/></g></svg>`;
+const tone=s=>s==='여'?'#B79BFF':'#FFC1D8';
+const chips=(name,list,type)=>`<div class="chips">${list.map(x=>`<label><input type="${type}" name="${name}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join('')}</div>`;
+const opts=list=>'<option value="">고르세요</option>'+list.map(x=>`<option>${esc(x)}</option>`).join('');
+const head=n=>`<div class="bar"><a href="call.html"><svg viewBox="0 0 512 512" width="40" height="40" style="display: block; flex: none" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#5B2FD6"/><g transform="translate(0 26)"><g fill="none" stroke-width="35" stroke-linecap="round"><path stroke="#CDB9FF" d="M107 120v50M157 88v132M206 88v180"/><path stroke="#FFFFFF" d="M256 118v188"/><path stroke="#FF9CC2" d="M306 88v180M355 88v132M405 120v50"/></g><path d="M146.0 341.6Q256 400.1 366.0 341.6" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round"/><g fill="#FFFFFF"><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(133.6 318) rotate(28)"/><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(378.4 318) rotate(-28)"/></g></g></svg>다이렉트 매칭</a><span class="meta">통화 시험</span></div><ol class="steps" aria-label="네 단계 가운데 ${n}단계">${[1,2,3,4].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
+const topicBox=()=>`<div class="thead"><b>이야깃거리</b><span class="meta">${S.done.length}개 이야기함</span></div><div class="themes" role="group" aria-label="테마">${Object.keys(TOPIC).map(k=>`<button data-theme="${k}" aria-pressed="${k===S.theme}">${k}</button>`).join('')}</div><ul class="qs">${TOPIC[S.theme].map(x=>`<li><label><input type="checkbox" name="q" value="${esc(x)}" ${S.done.includes(x)?'checked':''}><span>${x}</span></label></li>`).join('')}</ul><p class="hint">물어본 것은 눌러서 표시하세요. 표시는 나에게만 보입니다.</p>`;
+const inApp=/KAKAOTALK/i.test(navigator.userAgent);
+
+const V={
+join:()=>head(1)+`<h1 tabindex="-1">통화 시험에<br>오신 것을 환영합니다</h1><p class="lead">초대 코드를 받은 분만 들어올 수 있습니다. 시험은 무료입니다.</p>
+${inApp?`<div class="note"><b>카카오톡 안에서는 통화가 안 될 수 있습니다</b><a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">크롬이나 사파리로 열기</a></div>`:''}
+<label class="f" for="code">초대 코드</label><input type="text" id="code" maxlength="20" autocomplete="off" autocapitalize="characters">
+<label class="f" for="nick">닉네임</label><input type="text" id="nick" maxlength="8" autocomplete="off"><p class="hint">8자까지. 실명은 쓰지 마세요.</p>
+<label class="f" for="birth">태어난 해</label><select class="f" id="birth">${opts(Array.from({length:year-20-1940+1},(_,i)=>year-20-i))}</select><p class="hint">상대에게는 연령대만 보입니다.</p>
+<fieldset><legend>성별</legend>${chips('sex',['여','남'],'radio')}</fieldset>
+<label class="f" for="region">사는 지역</label><select class="f" id="region">${opts(REG)}</select>
+<h2>나를 소개합니다 (선택)</h2>
+<fieldset style="margin-top:0"><legend>결혼은 언제쯤 생각하세요?</legend>${chips('when',WHEN,'radio')}</fieldset>
+<fieldset><legend>중요하게 생각하는 것 (3개까지)</legend>${chips('vals',VAL,'checkbox')}</fieldset>
+<label class="f" for="intro">한 줄 소개</label><textarea id="intro" maxlength="60"></textarea><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p>
+<fieldset><legend>통화할 수 있는 요일</legend>${chips('days',DAY,'checkbox')}</fieldset>
+<fieldset><legend>통화할 수 있는 시간</legend>${chips('times',TIME,'checkbox')}</fieldset>
+<label class="f" for="timeEtc">그 밖의 시간</label><input type="text" id="timeEtc" maxlength="30" placeholder="예: 평일 점심 12시 반">
+<div style="margin-top:20px"><label class="check"><input type="checkbox" id="agree1"><span>통화 기능을 확인하는 무료 시험이며, 적은 내용이 시험 참가자에게 보이는 데 동의합니다. (필수)</span></label>
+<label class="check"><input type="checkbox" id="agree2"><span>안전을 위해 통화한 상대와 시각, 통화 뒤 평가를 회사가 보관하는 데 동의합니다. 통화 내용은 녹음하지 않습니다. (필수)</span></label></div>
+<p class="err" role="alert"></p><button class="btn" data-act="join">들어가기</button>`,
+
+home:()=>{const on=S.list.filter(p=>p.online),off=S.list.filter(p=>!p.online),o=S.out;
+const card=p=>`<article class="who ${p.online?'':'off'}"><div class="top">${face(tone(p.sex))}<div><div class="name">${esc(p.nick)}</div><div class="meta">${esc(p.age)}, ${esc(p.region)}</div>${p.when?`<div class="meta">결혼은 ${esc(p.when)}</div>`:''}</div></div>${p.intro?`<p class="say">${esc(p.intro)}</p>`:''}<div class="tags">${esc(p.vals.join(', '))}</div>${p.online?`<button class="btn small" data-ask="${p.id}">통화 신청하기</button>`:`<div class="meta">${esc([p.days.join('·'),p.times.join(', '),p.timeEtc].filter(Boolean).join(' / ')||'지금은 자리에 없습니다')}</div>`}</article>`;
+const top=S.live?`<div class="inv" style="text-align:center"><b>${esc(S.live.nick)}님과 연결되었습니다</b><div>두 분의 통화 비번</div><div class="code">${S.live.pass}</div><p class="hint">상대 화면에도 같은 번호가 보입니다.</p><button class="btn" data-act="start">${S.live.endsAt?'통화로 돌아가기':'통화 시작하기'}</button><button class="btn line" data-act="drop">${S.live.endsAt?'통화 끝내기':'취소'}</button></div>`
+:S.inbox.map(x=>`<div class="inv"><div class="name">${esc(x.nick)}님이 통화를 신청했습니다</div><div class="meta">${esc(x.age)}, ${esc(x.region)}</div>${x.intro?`<p class="say">${esc(x.intro)}</p>`:''}<div class="two"><button class="btn" data-yes="${x.id}">수락하기</button><button class="btn line" data-no="${x.id}">다음에요</button></div></div>`).join('')
++(o&&o.status==='pending'?`<div class="inv"><div class="name">${esc(o.nick)}님의 답을 기다리고 있습니다</div><p class="hint">3분 안에 답이 없으면 자동으로 취소됩니다.</p><button class="btn line" data-cancel="${o.id}">신청 취소</button></div>`:'');
+return head(2)+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1><p class="lead">이 화면을 열어 두어야 신청을 받을 수 있습니다.</p><p class="err" role="alert">${esc(S.msg)}</p><div aria-live="polite">${top}</div>
+<h2>지금 통화할 수 있는 분</h2>${on.length?on.map(card).join(''):'<p class="lead" style="margin:0">아직 들어온 분이 없습니다. 들어오면 바로 나타납니다.</p>'}
+${off.length?'<h2>지금은 자리에 없는 분</h2>'+off.map(card).join(''):''}<p class="hint" style="margin-top:28px">내 닉네임: ${esc(S.me.nick)}</p>`},
+
+call:()=>head(3)+`<h1 tabindex="-1" style="font-size:24px">눈을 감고, 천천히 들어 보세요</h1>
+<div class="call" id="cb"><div>${esc(S.other)}님과의 통화</div><div class="time" id="tm" role="timer">연결 중</div><div class="net" id="net" role="status">마이크를 켜고 있습니다</div>
+<svg viewBox="0 0 440 170" role="img" aria-label="눈을 감고 이야기하는 두 사람"><circle cx="82" cy="85" r="74" fill="#B79BFF"/><circle cx="358" cy="85" r="74" fill="#FFC1D8"/><g fill="none" stroke="#2B1A63" stroke-width="6" stroke-linecap="round"><path d="M42 76q13 14 26 0M96 76q13 14 26 0M68 112q14 12 28 0M318 76q13 14 26 0M372 76q13 14 26 0M344 112q14 12 28 0"/></g><g class="wave" fill="none" stroke="#FF9CC2" stroke-width="6" stroke-linecap="round"><path d="M180 74v22"/><path d="M196 58v54"/><path d="M212 68v34"/><path d="M228 44v82"/><path d="M244 64v42"/><path d="M260 74v22"/></g></svg></div>
+<button class="btn pink" id="unlock" data-act="unlock" hidden>눌러서 상대 소리 듣기</button>
+<div class="two"><button class="btn line" data-act="mute" aria-pressed="false">내 소리 끄기</button><button class="btn pink" data-act="hang">통화 끝내기</button></div>
+<div class="topic" id="tb">${topicBox()}</div>
+<button class="btn line" data-act="report" style="color:var(--red)">신고하고 끊기</button>
+<p class="hint">돈이나 투자 이야기를 꺼내면 바로 신고해 주세요. 통화 중에는 이 화면을 닫지 마세요.</p>`,
+
+after:()=>head(4)+`<h1 tabindex="-1">${esc(S.other)}님과의<br>이야기는 어땠나요?</h1><p class="lead">선택은 상대에게 바로 보이지 않습니다. 두 분의 마음이 같을 때만 알려 드립니다.</p>
+${[['again','다시 통화하고 싶어요'],['meet','직접 만나 보고 싶어요'],['stop','여기까지 할게요']].map(([k,t])=>`<button class="btn line pick" data-pick="${k}" aria-pressed="false">${t}</button>`).join('')}
+<h2>상대방 평가</h2><p class="lead" style="margin:0">평가는 회사만 봅니다.</p>
+${RATE.map((x,i)=>`<fieldset class="rate"><legend>${x}</legend>${chips('rate'+i,LV,'radio')}</fieldset>`).join('')}
+<label class="f" for="memo">남기고 싶은 말 (선택)</label><textarea id="memo" maxlength="200"></textarea>
+<p class="err" role="alert"></p><button class="btn" data-act="send">보내기</button>`,
+
+end:()=>head(4)+(S.mutual?`<h1 tabindex="-1">${S.mutual==='again'?'커튼콜!<br>두 분 모두 다시<br>이야기하고 싶어 합니다':'두 분 모두<br>만나 보고 싶어 합니다'}</h1><p class="lead">${S.mutual==='again'?'목록에서 다시 통화를 신청해 보세요.':'시험 기간에는 만남을 연결하지 않습니다. 의견만 회사에 전해집니다.'}</p>`:`<h1 tabindex="-1">잘 받았습니다</h1><p class="lead">두 분의 마음이 같으면 이 화면에서 알려 드립니다.</p>`)+`<button class="btn" data-act="home">목록으로 돌아가기</button>`
+};
+
+function show(v,focus=true){S.view=v;clearInterval(poll);$('#app').innerHTML=V[v]();if(focus){scrollTo(0,0);$('h1')?.focus({preventScroll:true})}}
+const err=t=>{const e=$('.err');if(e){e.textContent=t;if(t)e.scrollIntoView({block:'center'})}};
+
+async function refresh(first){
+ if(S.view!=='home'&&!first)return;
+ try{
+  const [s,l]=await Promise.all([api('state'),api('list')]);
+  if(S.view!=='home'&&!first)return;
+  const was=S.out;Object.assign(S,s,{list:l.list});
+  if(!first&&was&&S.out&&was.id===S.out.id&&was.status==='pending'){
+   if(S.out.status==='declined')S.msg=S.out.nick+'님이 지금은 통화하기 어렵다고 합니다.';
+   if(S.out.status==='expired')S.msg=S.out.nick+'님의 답이 없어 취소되었습니다.';
+  }
+  const sig=JSON.stringify([s,l,S.msg]);
+  if(first||sig!==lastSig){lastSig=sig;if(first)show('home');else{const y=scrollY;$('#app').innerHTML=V.home();scrollTo(0,y)}}
+ }catch(e){
+  if(e.status===401){show('join');return}
+  if(first){$('#app').innerHTML=head(1)+`<h1>연결하지 못했습니다</h1><p class="lead">${esc(e.message)}</p><button class="btn" data-act="home">다시 시도하기</button>`;return}
+  err(e.message);
+ }
+ if(first){clearInterval(poll);poll=setInterval(refresh,3000)}
+}
+const home=msg=>{S.msg=msg||'';lastSig='';return refresh(true)};
+
+/* 통화 */
+const net=t=>{const n=$('#net');if(n)n.textContent=t};
+async function stay(){try{if(C&&document.visibilityState==='visible')C.wake=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',stay);
+const micMsg=e=>/PERMISSION|NotAllowed/i.test(e.code+' '+e.name+' '+e.message)?'마이크 사용이 막혀 있습니다. 주소창 옆 설정에서 마이크를 허용한 뒤 다시 눌러 주세요.':/DEVICE_NOT_FOUND|NotFound/i.test(e.code+' '+e.message)?'마이크를 찾지 못했습니다.':/NOT_READABLE|NotReadable/i.test(e.code+' '+e.message)?'다른 앱이 마이크를 쓰고 있습니다. 그 앱을 닫고 다시 눌러 주세요.':'';
+async function start(){
+ const my=C={end:0,ticks:[],closed:false,got:false};
+ const live=S.live;S.other=live.nick;S.done=[];S.choice='';S.mutual=null;
+ let track;
+ try{track=await AgoraRTC.createMicrophoneAudioTrack({encoderConfig:'speech_standard',AEC:true,ANS:true,AGC:true})}
+ catch(e){C=null;err(micMsg(e)||'마이크를 켜지 못했습니다. 다시 눌러 주세요.');return}
+ my.track=track;
+ try{
+  const j=await api('start',{id:live.id});S.callId=j.callId;
+  show('call');stay();
+  const cl=my.client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
+  AgoraRTC.onAutoplayFailed=()=>{const b=$('#unlock');if(b)b.hidden=false};
+  cl.on('user-published',async(u,m)=>{if(m!=='audio')return;try{await cl.subscribe(u,m);my.remote=u.audioTrack;u.audioTrack.play();my.got=true;net('연결되었습니다');begin(my)}catch{net('상대 소리를 다시 연결하고 있습니다')}});
+  cl.on('user-unpublished',()=>net('상대의 소리가 잠시 멈췄습니다'));
+  cl.on('user-left',()=>{net('상대의 연결이 끊겼습니다. 돌아오기를 기다립니다');watch(my)});
+  cl.on('connection-state-change',s=>{if(s==='RECONNECTING')net('인터넷이 불안정해 다시 연결하고 있습니다');if(s==='CONNECTED'&&my.got)net('연결되었습니다')});
+  cl.on('token-privilege-did-expire',()=>finish('timeup'));
+  await cl.join(j.appId,j.channel,j.token,j.uid);
+  await cl.publish(track);
+  if(my.closed)return;
+  if(!my.got){$('#tm').textContent='기다리는 중';net(S.other+'님이 들어오면 바로 시작됩니다')}
+  my.ticks.push(setInterval(()=>watch(my),4000));
+ }catch(e){await close(my);await home(e.status!==undefined?e.message:'통화를 연결하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.')}
+}
+async function begin(my,n=0){
+ if(my.end||my.closed)return;
+ try{const r=await api('connected',{callId:S.callId});if(my.end||my.closed)return;my.end=Date.now()+r.left*1000;
+  const t=()=>{const s=Math.max(0,Math.round((my.end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(s===60)net('1분 남았습니다');if(!s)finish('timeup')};
+  t();my.ticks.push(setInterval(t,1000));
+ }catch{if(n<8)setTimeout(()=>begin(my,n+1),1500)}
+}
+async function watch(my){if(my.closed)return;try{const r=await api('check',{callId:S.callId});if(r.ended&&!my.closed)finish('lost')}catch{}}
+async function close(my){
+ if(!my||my.closed)return;my.closed=true;my.ticks.forEach(clearInterval);
+ try{my.track&&(my.track.stop(),my.track.close())}catch{} try{my.client&&await my.client.leave()}catch{} try{my.wake&&my.wake.release()}catch{}
+ if(C===my)C=null;
+}
+async function finish(reason){
+ const my=C;if(!my||my.closed)return;let ok=my.got;await close(my);
+ try{ok=(await api('hang',{callId:S.callId,reason})).connected}catch{}
+ if(ok)show('after');else home('통화가 연결되지 않고 끝났습니다.');
+}
+const A={
+ async join(){const g=n=>$$(`[name=${n}]:checked`).map(e=>e.value),d={};
+  for(const k of['code','nick','birth','region','intro','timeEtc'])d[k]=$('#'+k).value;
+  d.sex=g('sex')[0]||'';d.when=g('when')[0]||'';for(const k of['vals','days','times'])d[k]=g(k);d.agree1=$('#agree1').checked;d.agree2=$('#agree2').checked;
+  await api('join',d);await home()},
+ home(){return home()},
+ start(){S.msg='';return start()},
+ async drop(){if(S.live.endsAt){const j=await api('start',{id:S.live.id});S.other=S.live.nick;S.callId=j.callId;await api('hang',{callId:j.callId});show('after');return}
+  try{const j=await api('start',{id:S.live.id});await api('hang',{callId:j.callId})}catch{}await home('통화를 취소했습니다.')},
+ mute(b){if(!C||!C.track)return;const m=C.muted=!C.muted;C.track.setMuted(m);b.textContent=m?'내 소리 켜기':'내 소리 끄기';b.setAttribute('aria-pressed',m);$('#cb').classList.toggle('mute',m)},
+ unlock(b){if(C&&C.remote)C.remote.play();b.hidden=true},
+ hang(){return finish('hangup')},
+ report(){const d=$('#report');d.innerHTML=`<h2 id="rt">무슨 일이 있었나요?</h2>${WHY.map(x=>`<button class="btn line" data-why="${x}">${x}</button>`).join('')}<button class="btn" data-close>통화로 돌아가기</button>`;d.showModal()},
+ async send(){const r={};RATE.forEach((_,i)=>{const e=$(`[name=rate${i}]:checked`);if(e)r[i]=e.value});
+  const x=await api('review',{callId:S.callId,choice:S.choice,ratings:r,memo:$('#memo').value});S.mutual=x.mutual;show('end');
+  if(!x.mutual)poll=setInterval(async()=>{try{const y=await api('result',{callId:S.callId});if(y.mutual&&S.view==='end'){S.mutual=y.mutual;show('end')}}catch{}},4000)}
+};
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.pick){S.choice=d.pick;$$('.pick').forEach(x=>x.setAttribute('aria-pressed',x===b));return err('')}
+ if(d.theme){S.theme=d.theme;$('#tb').innerHTML=topicBox();return $(`[data-theme="${d.theme}"]`).focus()}
+ if('close' in d)return $('#report').close();
+ if(busy)return;busy=true;b.disabled=true;
+ try{
+  if(d.act)await A[d.act](b);
+  else if(d.ask){S.msg='';await api('request',{to:d.ask});await refresh()}
+  else if(d.yes){S.msg='';await api('respond',{id:d.yes,accept:true});await refresh()}
+  else if(d.no){await api('respond',{id:d.no,accept:false});await refresh()}
+  else if(d.cancel){await api('cancel',{id:d.cancel});S.msg='';await refresh()}
+  else if(d.why){$('#report').close();const my=C;await api('report',{callId:S.callId,reason:d.why});await close(my);await home('신고를 받았습니다. 상대는 더 이상 목록에 나오지 않으며, 회사가 확인합니다.')}
+ }catch(x){if(S.view==='home'){S.msg=x.message;lastSig=''}else if(S.view==='call')net(x.message);err(x.message)}
+ finally{busy=false;b.disabled=false}
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.name==='q'){S.done=t.checked?[...S.done,t.value]:S.done.filter(x=>x!==t.value);$('#tb .thead span').textContent=S.done.length+'개 이야기함'}
+ else if(t.name==='vals'&&$$('[name=vals]:checked').length>3)t.checked=false});
+AgoraRTC.setLogLevel(3);try{AgoraRTC.disableLogUpload()}catch{}
+home();
+</script>
+</body>
+</html>

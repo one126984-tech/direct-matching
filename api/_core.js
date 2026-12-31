@@ -5,8 +5,8 @@ const REG = ['김포', '일산', '파주', '인천', '부천', '서울', '그 �
 const WHEN = ['1년 안에', '2~3년 안에', '좋은 사람을 만나면'];
 const VAL = ['대화가 잘 통하기', '생활비 감각', '아이 계획', '집안일 나누기', '각자의 시간', '가족과의 거리', '건강한 생활'];
 const ANY = '아무 때나 좋음';
-const DAY = [ANY, '월', '화', '수', '목', '금', '토', '일'];
-const TIME = [ANY, '오후 2시', '오후 4시', '저녁 7시', '저녁 8시', '저녁 9시'];
+const DAY = ['월', '화', '수', '목', '금', '토', '일'];
+const DAYSET = ['모두 가능', '평일', '주말'];
 const WHY = ['돈이나 투자를 권했어요', '성적인 말이나 욕을 했어요', '연락처를 억지로 물었어요', '미혼이 아닌 것 같아요', '그 밖의 이유'];
 const LV = ['그래요', '보통', '아니에요'];
 const CALL_SEC = 20 * 60;
@@ -16,7 +16,24 @@ class Bad extends Error { constructor(msg, status = 400) { super(msg); this.stat
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const pick = (v, list) => (Array.isArray(v) ? [...new Set(v)].filter(x => list.includes(x)) : []);
-const anyOf = a => (a.includes(ANY) ? [ANY] : a);
+// 요일: 묶음 하나 또는 요일 목록. 고른 요일이 묶음과 같으면 묶음으로 줄인다.
+const daysOf = v => {
+  const set = pick(v, DAYSET);
+  if (set.length) return [set[0]];
+  const d = DAY.filter(x => pick(v, DAY).includes(x)), k = d.join('');
+  return k === '월화수목금토일' ? ['모두 가능'] : k === '월화수목금' ? ['평일'] : k === '토일' ? ['주말'] : d;
+};
+// 시간: '아무 때나 좋음', '19-22'(그 시간만), '!9-18'(그 시간만 빼고)
+const timesOf = v => {
+  const t = Array.isArray(v) ? v[0] : null;
+  if (t === ANY) return [ANY];
+  const m = typeof t === 'string' && /^(!?)(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (!m) return [];
+  const a = +m[2], b = +m[3];
+  if (a < 6 || b > 24 || a >= b) throw new Bad('끝나는 시간을 시작 시간보다 늦게 골라 주세요.');
+  if (a === 6 && b === 24) { if (m[1]) throw new Bad('하루 전체를 뺄 수는 없습니다.'); return [ANY]; }
+  return [`${m[1]}${a}-${b}`];
+};
 const uuid = v => { if (typeof v !== 'string' || !/^[0-9a-f-]{36}$/i.test(v)) throw new Bad('잘못된 요청입니다.'); return v; };
 const contact = t => /\d[\d\s.\-]{6,}\d|01[016789]|카톡|카카오|텔레그램|라인\s*아이디|인스타|@|https?:|www\./i.test(t);
 
@@ -76,7 +93,7 @@ function make({ q, appId, cert, buildToken }) {
             select id,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),now(),now() from i returning id)
           insert into sessions (token_hash,member_id,expires_at) select $12,id,now()+interval '60 days' from m returning member_id`,
           [sha(code), nick, birth, b.sex, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
-            anyOf(pick(b.days, DAY)), anyOf(pick(b.times, TIME)), etc || null, sha(token)]);
+            daysOf(b.days), timesOf(b.times), etc || null, sha(token)]);
       } catch (e) { if (e.code === '23505') throw new Bad('이미 쓰고 있는 닉네임입니다.'); throw e; }
       if (!rows.length) throw new Bad('초대 코드가 맞지 않거나 이미 쓴 코드입니다.');
       return { ok: true, _session: token };
@@ -125,7 +142,7 @@ function make({ q, appId, cert, buildToken }) {
       if (!REG.includes(b.region)) throw new Bad('사는 지역을 골라 주세요.');
       await q(`update members set region=$2, marry_when=$3, vals=$4, intro=$5, days=$6, times=$7, time_etc=$8 where id=$1`,
         [me.id, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
-          anyOf(pick(b.days, DAY)), anyOf(pick(b.times, TIME)), etc || null]);
+          daysOf(b.days), timesOf(b.times), etc || null]);
       return { ok: true };
     },
     async cancel(b, me) {

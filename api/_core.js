@@ -55,7 +55,7 @@ const timesOf = v => {
   return [`${m[1]}${a}-${b}`];
 };
 const uuid = v => { if (typeof v !== 'string' || !/^[0-9a-f-]{36}$/i.test(v)) throw new Bad('잘못된 요청입니다.'); return v; };
-const contact = t => /\d[\d\s.\-]{6,}\d|01[016789]|카톡|카카오|텔레그램|라인\s*아이디|인스타|@|https?:|www\./i.test(t);
+const contact = t => /\d[\d\s.\-]{6,}\d|(?<!\d)01[016789]|카톡|카카오|텔레그램|라인\s*아이디|인스타|@|https?:|www\.|공\s*일\s*공/i.test(t);
 
 // 연결된 신청: 게이트번호를 준 지 10분이 안 됐거나, 끝나지 않은 통화
 const LIVE = `r.status='accepted' and c.ended_at is null and (
@@ -77,7 +77,7 @@ function make({ q, appId, cert, buildToken }) {
   }
 
   async function live(me) {
-    const [r] = await q(`select r.id, r.from_member, r.to_member, r.entered_at, c.id call_id, c.ends_at, o.nickname, o.sex
+    const [r] = await q(`select r.id, r.from_member, r.to_member, r.entered_at, coalesce(c.kind, r.kind) kind, c.id call_id, c.ends_at, o.nickname, o.sex
       from call_requests r left join calls c on c.request_id=r.id
       join members o on o.id = case when r.from_member=$1 then r.to_member else r.from_member end
       where (r.from_member=$1 or r.to_member=$1) and ${LIVE} order by r.answered_at desc limit 1`, [me.id]);
@@ -211,7 +211,7 @@ function make({ q, appId, cert, buildToken }) {
         select 1 from call_requests r where r.to_member=m.id and r.created_at>m.mode_at and r.answered_at is null and r.status in ('pending','expired') and r.expires_at<=now()) returning 1`, [me.id]);
       if (late) me.mode = 'wait';
       const l = await live(me);
-      const inbox = await q(`select r.id req, r.message, m.*, ${CHECKS} from call_requests r join members m on m.id=r.from_member
+      const inbox = await q(`select r.id req, r.message, r.kind, m.*, ${CHECKS} from call_requests r join members m on m.id=r.from_member
         where r.to_member=$1 and r.status='pending' and r.expires_at>now() and m.status='active' and ${NOBLOCK('$1', 'm.id')}
         order by r.created_at limit ${MAX_IN}`, [me.id]);
       const outs = await q(`select r.id, r.to_member "to", m.nickname nick, case when r.status='pending' and r.expires_at<=now() then 'expired' else r.status end status
@@ -225,9 +225,9 @@ function make({ q, appId, cert, buildToken }) {
         order by m.id, c.created_at desc limit 20`, [me.id]);
       const [mc] = await q(`select ${CHECKS} from members m where m.id=$1`, [me.id]);
       return {
-        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks,
-        inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message })),
-        live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at } : null,
+        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks,
+        inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message, kind: x.kind })),
+        live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at, kind: l.kind } : null,
       };
     },
     async list(b, me) {
@@ -248,7 +248,8 @@ function make({ q, appId, cert, buildToken }) {
       return { ok: true };
     },
     async request(b, me) {
-      const to = uuid(b.to), message = str(b.message, 60);
+      const to = uuid(b.to), message = str(b.message, 60), kind = b.kind === 'chat' ? 'chat' : 'call';
+      if (kind === 'chat' && !me.agreed_chat_at) throw new Bad('채팅 저장에 먼저 동의해 주세요.');
       if (!message) throw new Bad('신청 글을 적어 주세요.');
       if (contact(message)) throw new Bad('신청 글에 연락처나 링크는 적을 수 없습니다.');
       if (await live(me)) throw new Bad('이미 연결된 분이 있습니다.');
@@ -269,8 +270,8 @@ function make({ q, appId, cert, buildToken }) {
       if (n.out_n >= MAX_OUT) throw new Bad(`답을 기다리는 신청은 ${MAX_OUT}명까지입니다.`);
       if (n.day_n >= DAY_MAX) throw new Bad('오늘 보낼 수 있는 신청을 모두 보냈습니다.');
       if (n.in_n >= MAX_IN) throw new Bad('신청이 많이 몰린 분입니다. 조금 뒤에 신청해 주세요.');
-      const [x] = await q(`insert into call_requests (from_member,to_member,message,expires_at) values ($1,$2,$3,now()+make_interval(mins=>$4::int))
-        on conflict do nothing returning id`, [me.id, to, message, t.online ? (t.mode === 'fast' ? 1 : 3) : 10]);
+      const [x] = await q(`insert into call_requests (from_member,to_member,message,expires_at,kind) values ($1,$2,$3,now()+make_interval(mins=>$4::int),$5)
+        on conflict do nothing returning id`, [me.id, to, message, t.online ? (t.mode === 'fast' ? 1 : 3) : 10, kind]);
       if (!x) throw new Bad('이미 신청했습니다. 답을 기다려 주세요.');
       return { id: x.id };
     },
@@ -328,6 +329,8 @@ function make({ q, appId, cert, buildToken }) {
     async respond(b, me) {
       const id = uuid(b.id), yes = b.accept === true;
       if (yes) {
+        const [k] = await q('select kind from call_requests where id=$1 and to_member=$2', [id, me.id]);
+        if (k && k.kind === 'chat' && !me.agreed_chat_at) throw new Bad('채팅 저장에 먼저 동의해 주세요.');
         if (await live(me)) throw new Bad('게이트번호는 한 번에 한 분께만 줄 수 있습니다.');
         const [busy] = await q(`select 1 from call_requests p join call_requests r on (r.from_member=p.from_member or r.to_member=p.from_member)
           left join calls c on c.request_id=r.id where p.id=$1 and p.to_member=$2 and ${LIVE}`, [id, me.id]);
@@ -344,11 +347,17 @@ function make({ q, appId, cert, buildToken }) {
         where r.id=$1 and (r.from_member=$2 or r.to_member=$2) and ${LIVE}`, [id, me.id]);
       if (!r) throw new Bad('통화가 끝났거나 시간이 지났습니다. 다시 신청해 주세요.');
       if (!r.entered_at) throw new Bad('신청한 분이 아직 번호를 넣지 않았습니다.');
-      await q(`insert into calls (request_id,channel) values ($1,$2) on conflict (request_id) do nothing`, [id, 'dm-' + crypto.randomBytes(16).toString('hex')]);
+      await q(`insert into calls (request_id,channel,kind) values ($1,$2,$3) on conflict (request_id) do nothing`, [id, 'dm-' + crypto.randomBytes(16).toString('hex'), r.kind]);
       const first = r.from_member === me.id;
       const [c] = await q(`update calls set ${first ? 'from_joined_at=coalesce(from_joined_at,now())' : 'to_joined_at=coalesce(to_joined_at,now())'}
         where request_id=$1 and ended_at is null returning *`, [id]);
       if (!c) throw new Bad('통화가 끝났습니다.');
+      if (c.kind === 'chat') {
+        await q(`update calls set connected_at=coalesce(connected_at,now()), ends_at=coalesce(ends_at,now()+make_interval(secs=>$2))
+          where id=$1 and from_joined_at is not null and to_joined_at is not null`, [c.id, CALL_SEC]);
+        await q(`delete from messages x where x.created_at < now() - interval '90 days' and not exists (select 1 from reports p where p.call_id=x.call_id and p.status='open')`);
+        return { callId: c.id, chat: true };
+      }
       const uid = first ? 1 : 2;
       const left = c.ends_at ? Math.max(5, Math.ceil((new Date(c.ends_at) - Date.now()) / 1000)) : 600 + CALL_SEC;
       return { callId: c.id, appId, channel: c.channel, uid, token: buildToken(appId, cert, c.channel, uid, left + 10) };
@@ -359,6 +368,43 @@ function make({ q, appId, cert, buildToken }) {
         where id=$1 and ended_at is null and from_joined_at is not null and to_joined_at is not null returning ends_at`, [c.id, CALL_SEC]);
       if (!x) throw new Bad('통화가 끝났습니다.');
       return { left: Math.max(0, Math.round((new Date(x.ends_at) - Date.now()) / 1000)) };
+    },
+    async chatOk(b, me) {
+      await q('update members set agreed_chat_at=coalesce(agreed_chat_at,now()) where id=$1', [me.id]);
+      return { ok: true };
+    },
+    async chat(b, me) {
+      const c = await mine(me, b.callId), after = Number.isInteger(b.after) ? b.after : 0;
+      const ended = !!c.ended_at || (!!c.ends_at && new Date(c.ends_at) <= new Date());
+      if (c.kind !== 'chat') return { call: true, ended };
+      const rows = ended ? [] : await q('select id::int id, member_id, body from messages where call_id=$1 and id>$2 order by id limit 200', [c.id, after]);
+      return { ended, connected: !!c.connected_at, left: c.ends_at ? Math.max(0, Math.round((new Date(c.ends_at) - Date.now()) / 1000)) : null,
+        ask: !c.switch_by ? null : c.switch_by === me.id ? 'mine' : 'theirs', list: rows.map(x => ({ id: x.id, me: x.member_id === me.id, body: x.body })) };
+    },
+    async say(b, me) {
+      const c = await mine(me, b.callId), body = str(b.body, 300);
+      if (!body) throw new Bad('내용을 적어 주세요.');
+      if (c.kind !== 'chat' || c.ended_at || !c.ends_at || new Date(c.ends_at) <= new Date()) throw new Bad('지금은 보낼 수 없습니다.');
+      const last = await q(`select body, created_at > now() - interval '10 seconds' fresh from messages where call_id=$1 and member_id=$2 and created_at > now() - interval '3 minutes' order by id desc limit 8`, [c.id, me.id]);
+      if (last.filter(x => x.fresh).length >= 8) throw new Bad('너무 빨리 보내고 있습니다. 잠시만 기다려 주세요.');
+      // 번호를 나누어 보내는 것도 막는다
+      const bare = t => /\d/.test(t) && t.replace(/[\d\s.\-]/g, '').length <= 2;
+      const digits = [...last.slice(0, 4).reverse().map(x => x.body), body].filter(bare).join('').replace(/\D/g, '');
+      if (contact(body) || (bare(body) && /01[016789]\d{7,8}/.test(digits))) throw new Bad('연락처, 계좌번호, 링크는 보낼 수 없습니다.');
+      await q('insert into messages (call_id,member_id,body) values ($1,$2,$3)', [c.id, me.id, body]);
+      return need.chat(b, me);
+    },
+    // 채팅을 통화로 바꾸기: 한쪽이 청하고 다른 쪽이 승낙해야 바뀐다
+    async toCall(b, me) {
+      const c = await mine(me, b.callId);
+      if (c.kind !== 'chat') return { call: true };
+      if (c.ended_at || !c.ends_at || new Date(c.ends_at) <= new Date()) throw new Bad('채팅이 끝났습니다.');
+      if (b.ok !== true) { await q(`update calls set switch_by=null where id=$1 and kind='chat'`, [c.id]); return { call: false }; }
+      const [x] = await q(`update calls set kind='call', switch_by=null, ends_at=null, from_joined_at=null, to_joined_at=null, created_at=now()
+        where id=$1 and kind='chat' and ended_at is null and switch_by is not null and switch_by<>$2 returning id`, [c.id, me.id]);
+      if (x) return { call: true };
+      await q(`update calls set switch_by=$2 where id=$1 and kind='chat' and switch_by is null`, [c.id, me.id]);
+      return { call: false };
     },
     async check(b, me) {
       const c = await mine(me, b.callId);

@@ -9,6 +9,20 @@ const DAY = ['월', '화', '수', '목', '금', '토', '일'];
 const DAYSET = ['모두 가능', '평일', '주말'];
 const WHY = ['돈이나 투자를 권했어요', '성적인 말이나 욕을 했어요', '연락처를 억지로 물었어요', '미혼이 아닌 것 같아요', '그 밖의 이유'];
 const LV = ['그래요', '보통', '아니에요'];
+const SMOKE = ['안 피워요', '가끔 피워요', '피워요'];
+const DRINK = ['안 마셔요', '가끔 마셔요', '즐겨 마셔요'];
+const KIDS = ['원해요', '상의해서 정해요', '원하지 않아요'];
+const HOME = [...REG, '어디든 좋아요'];
+const CHECKS = `(select coalesce(json_object_agg(v.kind, v.status), '{}'::json) from verifications v where v.member_id=m.id) checks`;
+// 나이 범위: 둘 다 비면 상관없음, 정하면 5년 이상
+const range = (a, b) => {
+  if (a == null && b == null) return [null, null];
+  a = Number(a); b = Number(b);
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 20 || b > 80) throw new Bad('나이를 다시 골라 주세요.');
+  if (b - a < 5) throw new Bad('나이 범위는 5년 이상으로 골라 주세요.');
+  return [a, b];
+};
+const YEAR = `extract(year from now() at time zone 'Asia/Seoul')::int`;
 const CALL_SEC = 20 * 60;
 // 신청 제한. 시험 기간이라 거절 뒤 쉬는 시간과 하루 신청 수를 느슨하게 둔다(공개 때 7일, 10명).
 const MAX_OUT = 3, MAX_IN = 5, DAY_MAX = 30, REST = '5 minutes';
@@ -51,7 +65,8 @@ const LIVE = `r.status='accepted' and c.ended_at is null and (
 function make({ q, appId, cert, buildToken }) {
   const passOf = id => String(crypto.createHmac('sha256', cert).update('pass:' + id).digest().readUInt32BE(0) % 10000).padStart(4, '0');
   const age = y => { const a = new Date().getFullYear() - y, d = Math.floor(a / 10) * 10, r = a % 10; return `${d}대 ${r < 4 ? '초반' : r < 7 ? '중반' : '후반'}`; };
-  const card = m => ({ id: m.id, nick: m.nickname, sex: m.sex, age: age(m.birth_year), region: m.region, when: m.marry_when, intro: m.intro, vals: m.vals, days: m.days, times: m.times, timeEtc: m.time_etc });
+  const card = m => ({ id: m.id, nick: m.nickname, sex: m.sex, age: age(m.birth_year), region: m.region, when: m.marry_when, intro: m.intro, vals: m.vals, days: m.days, times: m.times, timeEtc: m.time_etc, smoke: m.smoke, drink: m.drink, kids: m.kids, home: m.home_region, checks: m.checks || {} });
+  const more = b => [range(b.wantMin, b.wantMax), [[b.smoke, SMOKE], [b.drink, DRINK], [b.kids, KIDS], [b.home, HOME]].map(([v, l]) => (l.includes(v) ? v : null))].flat();
 
   async function who(token) {
     if (!token) return null;
@@ -90,15 +105,16 @@ function make({ q, appId, cert, buildToken }) {
       if (b.agree1 !== true || b.agree2 !== true) throw new Bad('필수 동의 두 가지를 확인해 주세요.');
       const [dup] = await q('select 1 from members where nickname=$1', [nick]);
       if (dup) throw new Bad('이미 쓰고 있는 닉네임입니다.');
+      const extra = more(b);
       const token = crypto.randomBytes(32).toString('hex');
       let rows;
       try {
         rows = await q(`with i as (update invites set used_at=now() where code_hash=$1 and used_at is null and expires_at>now() returning id),
-          m as (insert into members (invite_id,nickname,birth_year,sex,region,marry_when,vals,intro,days,times,time_etc,agreed_terms_at,agreed_records_at,last_seen_at)
-            select id,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),now(),now() from i returning id)
+          m as (insert into members (invite_id,nickname,birth_year,sex,region,marry_when,vals,intro,days,times,time_etc,want_min,want_max,smoke,drink,kids,home_region,agreed_terms_at,agreed_records_at,last_seen_at)
+            select id,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$13::int,$14::int,$15,$16,$17,$18,now(),now(),now() from i returning id)
           insert into sessions (token_hash,member_id,expires_at) select $12,id,now()+interval '60 days' from m returning member_id`,
           [sha(code), nick, birth, b.sex, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
-            daysOf(b.days), timesOf(b.times), etc || null, sha(token)]);
+            daysOf(b.days), timesOf(b.times), etc || null, sha(token), ...extra]);
       } catch (e) { if (e.code === '23505') throw new Bad('이미 쓰고 있는 닉네임입니다.'); throw e; }
       if (!rows.length) throw new Bad('초대 코드가 맞지 않거나 이미 쓴 코드입니다.');
       return { ok: true, _session: token };
@@ -108,23 +124,27 @@ function make({ q, appId, cert, buildToken }) {
   const need = {
     async state(b, me) {
       const l = await live(me);
-      const inbox = await q(`select r.id req, r.message, m.* from call_requests r join members m on m.id=r.from_member
+      const inbox = await q(`select r.id req, r.message, m.*, ${CHECKS} from call_requests r join members m on m.id=r.from_member
         where r.to_member=$1 and r.status='pending' and r.expires_at>now() and m.status='active' and ${NOBLOCK('$1', 'm.id')}
         order by r.created_at limit ${MAX_IN}`, [me.id]);
       const outs = await q(`select r.id, r.to_member "to", m.nickname nick, case when r.status='pending' and r.expires_at<=now() then 'expired' else r.status end status
         from call_requests r join members m on m.id=r.to_member where r.from_member=$1 and r.created_at > now() - interval '30 minutes' order by r.created_at desc limit 10`, [me.id]);
+      const [mc] = await q(`select ${CHECKS} from members m where m.id=$1`, [me.id]);
       return {
-        me: { ...card(me), waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs,
+        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs,
         inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message })),
         live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at } : null,
       };
     },
     async list(b, me) {
-      const rows = await q(`select m.*, coalesce(${ONLINE}, false) online, coalesce(m.wait_until > now(), false) waiting,
-          (select count(*) from call_requests r where r.to_member=m.id and r.status='pending' and r.expires_at>now()) >= ${MAX_IN} full_in
+      const [lo, hi] = range(b.ageMin, b.ageMax);
+      const rows = await q(`select m.*, ${CHECKS}, coalesce(${ONLINE}, false) online, coalesce(m.wait_until > now(), false) waiting,
+          (select count(*) from call_requests r where r.to_member=m.id and r.status='pending' and r.expires_at>now()) >= ${MAX_IN} full_in,
+          coalesce(${YEAR} - $3::int between m.want_min and m.want_max, true) fit
         from members m where m.id<>$1 and m.sex<>$2 and m.status='active' and ${NOBLOCK('$1', 'm.id')}
-        order by online desc, waiting desc, m.last_seen_at desc nulls last limit 200`, [me.id, me.sex]);
-      return { list: rows.map(m => ({ ...card(m), at: m.online ? 'now' : m.waiting ? 'wait' : 'later', full: m.full_in })) };
+          and ($4::int is null or ${YEAR} - m.birth_year between $4::int and $5::int)
+        order by online desc, waiting desc, m.last_seen_at desc nulls last limit 200`, [me.id, me.sex, me.birth_year, lo, hi]);
+      return { list: rows.map(m => ({ ...card(m), at: m.online ? 'now' : m.waiting ? 'wait' : 'later', full: m.full_in, fit: m.fit })) };
     },
     async wait(b, me) {
       const min = [30, 60, 120].includes(b.min) ? b.min : 0;
@@ -136,9 +156,10 @@ function make({ q, appId, cert, buildToken }) {
       if (!message) throw new Bad('신청 글을 적어 주세요.');
       if (contact(message)) throw new Bad('신청 글에 연락처나 링크는 적을 수 없습니다.');
       if (await live(me)) throw new Bad('이미 연결된 분이 있습니다.');
-      const [t] = await q(`select coalesce(${ONLINE}, false) online from members m where m.id=$1 and m.sex<>$3 and m.status='active'
-        and (${ONLINE} or m.wait_until>now()) and ${NOBLOCK('$2', 'm.id')}`, [to, me.id, me.sex]);
+      const [t] = await q(`select coalesce(${ONLINE}, false) online, coalesce(${YEAR} - $4::int between m.want_min and m.want_max, true) fit from members m where m.id=$1 and m.sex<>$3 and m.status='active'
+        and (${ONLINE} or m.wait_until>now()) and ${NOBLOCK('$2', 'm.id')}`, [to, me.id, me.sex, me.birth_year]);
       if (!t) throw new Bad('상대가 방금 나갔습니다. 다른 분을 골라 주세요.');
+      if (!t.fit) throw new Bad('이야기하고 싶은 나이가 다른 분입니다.');
       const [busy] = await q(`select 1 from call_requests r left join calls c on c.request_id=r.id where (r.from_member=$1 or r.to_member=$1) and ${LIVE}`, [to]);
       if (busy) throw new Bad('상대가 다른 분과 이야기하고 있습니다. 조금 뒤에 신청해 주세요.');
       await q(`update call_requests set status='expired' where from_member=$1 and status='pending' and expires_at<=now()`, [me.id]);
@@ -198,9 +219,9 @@ function make({ q, appId, cert, buildToken }) {
       const intro = str(b.intro, 60), etc = str(b.timeEtc, 30);
       if (contact(intro) || contact(etc)) throw new Bad('전화번호나 메신저 아이디는 적을 수 없습니다.');
       if (!REG.includes(b.region)) throw new Bad('사는 지역을 골라 주세요.');
-      await q(`update members set region=$2, marry_when=$3, vals=$4, intro=$5, days=$6, times=$7, time_etc=$8 where id=$1`,
+      await q(`update members set region=$2, marry_when=$3, vals=$4, intro=$5, days=$6, times=$7, time_etc=$8, want_min=$9::int, want_max=$10::int, smoke=$11, drink=$12, kids=$13, home_region=$14 where id=$1`,
         [me.id, b.region, WHEN.includes(b.when) ? b.when : null, pick(b.vals, VAL).slice(0, 3), intro || null,
-          daysOf(b.days), timesOf(b.times), etc || null]);
+          daysOf(b.days), timesOf(b.times), etc || null, ...more(b)]);
       return { ok: true };
     },
     async cancel(b, me) {

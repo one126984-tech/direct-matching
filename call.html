@@ -108,6 +108,7 @@ dialog .top{display:flex;gap:14px;align-items:center}dialog .top svg{width:64px;
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three .btn{padding:4px 6px}
 .gate{text-align:center;font-size:32px!important;font-weight:800;letter-spacing:.3em}
 .ex{min-height:44px;border:2px solid var(--line);border-radius:22px;background:#fff;padding:6px 16px;font-size:15px;font-weight:700;text-align:left}
+.chk{margin-top:12px;font-weight:700;line-height:1.5}.who .chk span{display:inline}.ok{color:var(--violet);font-weight:800;text-align:right}.more{margin-top:20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0 14px}.more summary{min-height:48px;display:flex;align-items:center;font-weight:800;cursor:pointer;color:var(--violet)}.more summary::after{content:'펼치기';margin-left:auto;font-size:15px}.more[open] summary::after{content:'접기'}
 .span{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;margin-top:12px;font-weight:700}
 @media(min-width:430px){.span{grid-template-columns:1fr auto 1fr auto}}
 .btn:disabled{opacity:.55;cursor:default}
@@ -129,6 +130,13 @@ const VAL=['대화가 잘 통하기','생활비 감각','아이 계획','집안�
 const ANY='아무 때나 좋음';
 const DAY=['월','화','수','목','금','토','일'], DAYSET=['모두 가능','평일','주말'], PICKDAY='직접 고르기';
 const TM=[ANY,'이 시간에 가능','이 시간만 빼고'];
+const SMOKE=['안 피워요','가끔 피워요','피워요'],DRINK=['안 마셔요','가끔 마셔요','즐겨 마셔요'],KIDS=['원해요','상의해서 정해요','원하지 않아요'],HOME=[...REG,'어디든 좋아요'];
+const AGEQ=['나이 상관없음','나이 정하기'];
+const CHECK=[['본인','휴대폰 본인인증'],['미혼','혼인관계증명서'],['직장','재직증명서나 사업자등록증'],['학력','졸업증명서'],['소득','소득금액증명 (금액은 보이지 않습니다)']];
+const had=p=>CHECK.map(c=>c[0]).filter(k=>p.checks[k]);
+const badge=p=>{const a=had(p),t=a.some(k=>p.checks[k]==='test')?' (시험용)':'';return a.length?`<span class="ok">✔ ${a.join(' ✔ ')}</span> <span class="meta">${CHECK.length}개 중 ${a.length}개 확인${t}</span>`:'<span class="meta">신원 확인 전</span>'};
+const ages=(sel,d)=>Array.from({length:61},(_,i)=>`<option value="${20+i}" ${20+i===(sel??d)?'selected':''}>${20+i}세</option>`).join('');
+const ageSpan=(a,b,x,y,dx=30,dy=45)=>`<select class="f" id="${a}" aria-label="시작 나이">${ages(x,dx)}</select><span>부터</span><select class="f" id="${b}" aria-label="끝 나이">${ages(y,dy)}</select><span>까지</span>`;
 const hh=h=>h===24?'밤 12시':h===12?'낮 12시':(h<12?'오전 ':h<19?'오후 ':h<21?'저녁 ':'밤 ')+(h>12?h-12:h)+'시';
 const hours=(a,b,sel)=>Array.from({length:b-a+1},(_,i)=>`<option value="${a+i}" ${a+i===sel?'selected':''}>${hh(a+i)}</option>`).join('');
 const dayText=d=>{const k=DAY.filter(x=>d.includes(x)).join('');return k==='월화수목금토일'?'모두 가능':k==='월화수목금'?'평일':k==='토일'?'주말':d.join('·')};
@@ -144,7 +152,7 @@ const TOPIC={
 '미래':['5년 뒤에는 어떻게 살고 있을까요?','일을 언제까지 하고 싶으세요?','같이 배워 보고 싶은 것이 있으세요?','나이 들어서 꼭 해 보고 싶은 일은요?']};
 const RATE=['대화가 편안했어요','예의를 지켰어요','제 이야기를 잘 들어 주었어요','결혼을 진지하게 생각하고 있어요','소개 글과 실제 이야기가 같았어요'], LV=['그래요','보통','아니에요'];
 const WHY=['돈이나 투자를 권했어요','성적인 말이나 욕을 했어요','연락처를 억지로 물었어요','미혼이 아닌 것 같아요','그 밖의 이유'];
-const S={view:'',me:null,list:[],inbox:[],outs:[],live:null,f:{region:'',age:'',when:'',val:''},theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
+const S={view:'',me:null,list:[],inbox:[],outs:[],live:null,f:null,theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
 let C=null, poll=0, busy=false, lastSig='';
 
 async function api(action,data={}){
@@ -161,9 +169,12 @@ const opts=(list,sel)=>'<option value="">고르세요</option>'+list.map(x=>`<op
 const head=n=>`<div class="bar"><a href="call.html"><svg viewBox="0 0 512 512" width="40" height="40" style="display: block; flex: none" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#5B2FD6"/><g transform="translate(0 26)"><g fill="none" stroke-width="35" stroke-linecap="round"><path stroke="#CDB9FF" d="M107 120v50M157 88v132M206 88v180"/><path stroke="#FFFFFF" d="M256 118v188"/><path stroke="#FF9CC2" d="M306 88v180M355 88v132M405 120v50"/></g><path d="M146.0 341.6Q256 400.1 366.0 341.6" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round"/><g fill="#FFFFFF"><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(133.6 318) rotate(28)"/><rect x="-45" y="-33" width="90" height="66" rx="23" transform="translate(378.4 318) rotate(-28)"/></g></g></svg>다이렉트 매칭</a><span class="meta">통화 시험</span></div><ol class="steps" aria-label="네 단계 가운데 ${n}단계">${[1,2,3,4].map(i=>`<li class="${i<=n?'on':''}"></li>`).join('')}</ol>`;
 const topicBox=()=>`<div class="thead"><b>이야깃거리</b><span class="meta">${S.done.length}개 이야기함</span></div><div class="themes" role="group" aria-label="테마">${Object.keys(TOPIC).map(k=>`<button data-theme="${k}" aria-pressed="${k===S.theme}">${k}</button>`).join('')}</div><ul class="qs">${TOPIC[S.theme].map(x=>`<li><label><input type="checkbox" name="q" value="${esc(x)}" ${S.done.includes(x)?'checked':''}><span>${x}</span></label></li>`).join('')}</ul><p class="hint">물어본 것은 눌러서 표시하세요. 표시는 나에게만 보입니다.</p>`;
 const about=m=>`<label class="f" for="region">사는 지역</label><select class="f" id="region">${opts(REG,m.region)}</select>
+<fieldset><legend>이야기하고 싶은 나이</legend>${chips('aq',AGEQ,'radio',m.wantMin?AGEQ[1]:AGEQ[0])}<div id="aa" class="span" ${m.wantMin?'':'hidden'}>${ageSpan('a1','a2',m.wantMin,m.wantMax)}</div><p class="hint">정하면 그 나이의 분만 나에게 신청할 수 있습니다. 5년 이상으로 골라 주세요.</p></fieldset>
 <h2>나를 소개합니다 (선택)</h2>
 <fieldset style="margin-top:0"><legend>결혼은 언제쯤 생각하세요?</legend>${chips('when',WHEN,'radio',m.when)}</fieldset>
 <fieldset><legend>중요하게 생각하는 것 (3개까지)</legend>${chips('vals',VAL,'checkbox',m.vals)}</fieldset>
+<details class="more" ${m.smoke||m.drink||m.kids||m.home?'open':''}><summary>더 적기 (담배, 술, 아이 계획, 살고 싶은 곳)</summary>
+<fieldset><legend>담배</legend>${chips('smoke',SMOKE,'radio',m.smoke)}</fieldset><fieldset><legend>술</legend>${chips('drink',DRINK,'radio',m.drink)}</fieldset><fieldset><legend>아이 계획</legend>${chips('kids',KIDS,'radio',m.kids)}</fieldset><fieldset><legend>결혼하면 살고 싶은 곳</legend>${chips('home',HOME,'radio',m.home)}</fieldset></details>
 <label class="f" for="intro">한 줄 소개</label><textarea id="intro" maxlength="60">${esc(m.intro)}</textarea><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p>
 ${when2(m)}
 <label class="f" for="timeEtc">덧붙일 말 (선택)</label><input type="text" id="timeEtc" maxlength="30" placeholder="예: 주말은 아무 때나 좋아요" value="${esc(m.timeEtc)}">`;
@@ -174,15 +185,22 @@ return `<h2>통화할 수 있는 때 (선택)</h2><fieldset style="margin-top:0"
 const whenData=()=>{const q=$('[name=dq]:checked')?.value,k=$('[name=tq]:checked')?.value,r=$('#t1').value+'-'+$('#t2').value;
 return{days:!q?[]:q===PICKDAY?$$('[name=days]:checked').map(e=>e.value):[q],times:!k?[]:k===ANY?[ANY]:[(k===TM[2]?'!':'')+r]}};
 const sumUp=()=>{const e=$('#sum');if(!e)return;const d=whenData(),m=span(d.times[0]);e.textContent=m&&+m[2]>=+m[3]?'끝나는 시간을 시작 시간보다 늦게 골라 주세요.':slot(d)?'이렇게 보입니다: '+slot(d):''};
-const aboutData=()=>{const g=n=>$$(`[name=${n}]:checked`).map(e=>e.value);return{region:$('#region').value,intro:$('#intro').value,timeEtc:$('#timeEtc').value,when:g('when')[0]||'',vals:g('vals'),...whenData()}};
+const aboutData=()=>{const g=n=>$$(`[name=${n}]:checked`).map(e=>e.value);return{region:$('#region').value,intro:$('#intro').value,timeEtc:$('#timeEtc').value,when:g('when')[0]||'',vals:g('vals'),smoke:g('smoke')[0]||'',drink:g('drink')[0]||'',kids:g('kids')[0]||'',home:g('home')[0]||'',...(g('aq')[0]===AGEQ[1]?{wantMin:+$('#a1').value,wantMax:+$('#a2').value}:{}),...whenData()}};
 const slot=p=>{const d=dayText(p.days),t=timeText(p.times);return[d==='모두 가능'&&t===ANY?ANY:[d==='모두 가능'?(t?'매일':'요일 모두 가능'):d,t].filter(Boolean).join(t.endsWith('빼고')?', ':' '),p.timeEtc].filter(Boolean).join(' / ')};
 const clock=t=>{const d=new Date(t),h=d.getHours();return (h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(d.getMinutes()?' '+d.getMinutes()+'분':'')};
-const bio=p=>`<dl class="bio"><div><dt>나이와 지역</dt><dd>${esc(p.age)}, ${esc(p.region)}</dd></div>${[['결혼 시기',p.when],['중요한 것',p.vals.join(', ')],['한 줄 소개',p.intro],['가능한 때',slot(p)]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+const bio=p=>`<div class="chk">${badge(p)}</div><dl class="bio"><div><dt>나이와 지역</dt><dd>${esc(p.age)}, ${esc(p.region)}</dd></div>${[['결혼 시기',p.when],['중요한 것',p.vals.join(', ')],['한 줄 소개',p.intro],['담배',p.smoke],['술',p.drink],['아이 계획',p.kids],['살고 싶은 곳',p.home],['가능한 때',slot(p)]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 const ASK=['소개 글이 마음에 들어 신청합니다.','편하게 이야기 나누고 싶습니다.','생각이 비슷한 것 같아 신청합니다.'];
 function openWho(id){const p=S.list.find(x=>x.id===id);if(!p)return;const d=$('#who'),wait=S.outs.some(o=>o.to===id&&o.status==='pending');
- d.innerHTML=`<div class="top">${face(tone(p.sex))}<h2 id="wt" tabindex="-1" style="margin:0">${esc(p.nick)}</h2></div>${bio(p)}`+(wait?'<p class="lead">이미 신청했습니다. 답을 기다려 주세요.</p>':p.full?'<p class="lead">신청이 많이 몰린 분입니다. 조금 뒤에 다시 와 주세요.</p>':p.at==='later'?'<p class="lead">지금은 자리에 없습니다. 들어오거나 대기를 켜면 신청할 수 있습니다.</p>':
+ d.innerHTML=`<div class="top">${face(tone(p.sex))}<h2 id="wt" tabindex="-1" style="margin:0">${esc(p.nick)}</h2></div>${bio(p)}`+(wait?'<p class="lead">이미 신청했습니다. 답을 기다려 주세요.</p>':p.full?'<p class="lead">신청이 많이 몰린 분입니다. 조금 뒤에 다시 와 주세요.</p>':!p.fit?'<p class="lead">이야기하고 싶은 나이가 다른 분입니다.</p>':p.at==='later'?'<p class="lead">지금은 자리에 없습니다. 들어오거나 대기를 켜면 신청할 수 있습니다.</p>':
  `<label class="f" for="msg">신청 글</label><textarea id="msg" maxlength="60" placeholder="상대는 이 글과 내 소개를 보고 정합니다"></textarea><div class="chips" style="margin-top:8px">${ASK.map(x=>`<button type="button" class="ex" data-ex="${x}">${x}</button>`).join('')}</div><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p><p class="err" role="alert"></p><button class="btn" data-ask="${p.id}">통화 신청하기</button>`)+'<button class="btn line" data-close>닫기</button>';
  d.showModal();$('#wt').focus()}
+const F0=()=>({region:'',a:null,b:null,when:'',val:'',chk:[],smoke:'',drink:'',kids:'',home:'',day:'',time:''});
+const keep=()=>{try{localStorage.setItem('dm_find',JSON.stringify(S.f))}catch{}};
+const MORE=['when','val','smoke','drink','kids','home','day','time'];
+const PART={'오전':[6,12],'오후':[12,18],'저녁과 밤':[18,24]};
+const hitDay=(p,d)=>{const k=dayText(p.days);return k==='모두 가능'||k===d||p.days.some(x=>(d==='주말')===(x==='토'||x==='일')&&DAY.includes(x))};
+const hitTime=(p,t)=>{const v=p.times[0],[a,b]=PART[t],m=span(v);if(v===ANY)return true;if(!m)return p.times.some(x=>x.startsWith(t.slice(0,2)));const x=+m[2],y=+m[3];return m[1]?!(x<=a&&y>=b):x<b&&y>a};
+const hit=p=>{const F=S.f;return(!F.region||p.region===F.region)&&F.chk.every(k=>p.checks[k])&&(!F.when||p.when===F.when)&&(!F.val||p.vals.includes(F.val))&&['smoke','drink','kids'].every(k=>!F[k]||p[k]===F[k])&&(!F.home||p.home===F.home||p.home==='어디든 좋아요')&&(!F.day||hitDay(p,F.day))&&(!F.time||hitTime(p,F.time))};
 const inApp=/KAKAOTALK/i.test(navigator.userAgent);
 
 const V={
@@ -197,9 +215,9 @@ ${about({})}
 <label class="check"><input type="checkbox" id="agree2"><span>안전을 위해 통화한 상대와 시각, 통화 뒤 평가를 회사가 보관하는 데 동의합니다. 통화 내용은 녹음하지 않습니다. (필수)</span></label></div>
 <p class="err" role="alert"></p><button class="btn" data-act="join">들어가기</button>`,
 
-home:()=>{const F=S.f,m=S.me,L=S.list.filter(p=>(!F.region||p.region===F.region)&&(!F.age||p.age.startsWith(F.age))&&(!F.when||p.when===F.when)&&(!F.val||p.vals.includes(F.val)));
+home:()=>{const F=S.f,m=S.me,L=S.list.filter(hit),nMore=MORE.filter(k=>F[k]).length,any=F.region||F.a||F.chk.length||nMore;
 const same=p=>p.vals.filter(v=>m.vals.includes(v)).length,sent=p=>S.outs.some(o=>o.to===p.id&&o.status==='pending');
-const card=p=>`<button class="who ${p.at==='later'?'off':''}" data-who="${p.id}"><span class="top">${face(tone(p.sex))}<span><b class="name">${esc(p.nick)}</b><span class="meta">${esc(p.age)}, ${esc(p.region)}</span>${p.intro?`<span class="say">${esc(p.intro)}</span>`:''}</span></span><span class="tags">${sent(p)?'답을 기다리는 중':p.full?'신청이 많습니다':p.at==='later'?esc(slot(p)||'지금은 자리에 없습니다'):same(p)?`중요하게 생각하는 것 ${same(p)}개가 같습니다`:'소개 보기'}</span></button>`;
+const card=p=>`<button class="who ${p.at==='later'?'off':''}" data-who="${p.id}"><span class="top">${face(tone(p.sex))}<span><b class="name">${esc(p.nick)}</b><span class="meta">${esc(p.age)}, ${esc(p.region)}</span>${p.intro?`<span class="say">${esc(p.intro)}</span>`:''}</span></span><span class="chk">${badge(p)}</span><span class="tags">${sent(p)?'답을 기다리는 중':p.full?'신청이 많습니다':!p.fit?'이야기하고 싶은 나이가 다른 분':p.at==='later'?esc(slot(p)||'지금은 자리에 없습니다'):same(p)?`중요하게 생각하는 것 ${same(p)}개가 같습니다`:'소개 보기'}</span></button>`;
 const sect=(k,t,none)=>{const A=L.filter(p=>p.at===k).sort((a,b)=>same(b)-same(a));return A.length?`<h2>${t} <span class="meta">${A.length}명</span></h2>${A.map(card).join('')}`:none?`<h2>${t}</h2><p class="lead" style="margin:0">${none}</p>`:''};
 const v=S.live;
 const top=v?`<div class="inv" style="text-align:center">`+(v.endsAt?`<b>${esc(v.nick)}님과 통화 중입니다</b><button class="btn" data-act="start">통화로 돌아가기</button><button class="btn line" data-act="drop">통화 끝내기</button>`
@@ -211,9 +229,21 @@ const top=v?`<div class="inv" style="text-align:center">`+(v.endsAt?`<b>${esc(v.
 const sel=(k,t,list)=>`<select class="f" data-f="${k}" aria-label="${t}"><option value="">${t}</option>${list.map(x=>`<option ${F[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
 return head(2)+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1><p class="err" role="alert">${esc(S.msg)}</p><div aria-live="polite">${top}</div>
 <div class="wait ${m.waitUntil?'on':''}">${m.waitUntil?`<div class="row" style="padding:0;border:0"><div><b>${clock(m.waitUntil)}까지 대기 중</b><small>화면을 닫아도 목록에 남습니다. 아직 알림은 가지 않으니 가끔 열어 보세요.</small></div><button class="btn small line" data-wait="0">끄기</button></div>`:`<b>대기 켜기</b><p class="hint" style="margin:0 0 10px">켜 두면 화면을 닫아도 정한 시간까지 신청을 받습니다.</p><div class="three">${[[30,'30분'],[60,'1시간'],[120,'2시간']].map(([n,t])=>`<button class="btn small line" data-wait="${n}">${t}</button>`).join('')}</div>`}</div>
-<h2>찾기</h2><div class="two">${sel('region','지역 모두',REG)}${sel('age','연령대 모두',[...new Set(S.list.map(p=>p.age.slice(0,3)))].sort())}${sel('when','결혼 시기 모두',WHEN)}${sel('val','중요한 것 모두',VAL)}</div>
-${sect('now','지금 바로 가능한 분',L.length||!S.list.length?'아직 들어온 분이 없습니다. 들어오면 바로 나타납니다.':'조건에 맞는 분이 없습니다. 조건을 넓혀 보세요.')}${sect('wait','대기 중인 분')}${sect('later','나중에 가능한 분')}
-<h2>내 정보</h2><div class="row" style="padding-top:0"><div><b>${esc(m.nick)}</b><small>${esc(slot(m)||'통화할 수 있는 시간을 정하지 않았습니다')}</small></div><button class="btn small line" data-act="edit">고치기</button></div>`},
+<h2>찾기 <span class="meta">${any?'이 조건 ':''}${L.length}명</span></h2>${sel('region','지역 모두',REG)}
+<fieldset style="margin-top:14px"><legend>나이</legend>${chips('fq',AGEQ,'radio',F.a?AGEQ[1]:AGEQ[0])}${F.a?`<div class="span">${ageSpan('fa','fb',F.a,F.b)}</div>`:''}</fieldset>
+<fieldset style="margin-top:14px"><legend>확인된 분만 보기</legend>${chips('fc',CHECK.map(c=>c[0]),'checkbox',F.chk)}</fieldset>
+<details class="more" id="fm" ${S.fm?'open':''}><summary>조건 더 보기${nMore?` (${nMore}개 고름)`:''}</summary><div class="two" style="margin-top:12px">${sel('when','결혼 시기',WHEN)}${sel('val','중요한 것',VAL)}${sel('smoke','담배',SMOKE)}${sel('drink','술',DRINK)}${sel('kids','아이 계획',KIDS)}${sel('home','살고 싶은 곳',REG)}${sel('day','통화 요일',['평일','주말'])}${sel('time','통화 시간',Object.keys(PART))}</div></details>
+${any?'<button class="btn line" data-act="clear">조건 모두 지우기</button>':''}
+${sect('now','지금 바로 가능한 분',!any?'아직 들어온 분이 없습니다. 들어오면 바로 나타납니다.':'조건에 맞는 분이 없습니다. 조건을 넓혀 보세요.')}${sect('wait','대기 중인 분')}${sect('later','나중에 가능한 분')}
+<h2>내 정보</h2><div class="row" style="padding-top:0"><div><b>${esc(m.nick)}</b><small>${esc(slot(m)||'통화할 수 있는 시간을 정하지 않았습니다')}</small></div><button class="btn small line" data-act="edit">고치기</button></div>
+<div class="row"><div><b>신원 확인</b><small>${had(m).length?had(m).join(', ')+' 확인됨'+(Object.values(m.checks).includes('test')?' (시험용)':''):'아직 확인된 것이 없습니다'}</small></div><button class="btn small line" data-act="papers">보기</button></div>`},
+
+papers:()=>head(2)+`<h1 tabindex="-1">신원 확인</h1><p class="lead">확인된 항목은 소개에 ✔로 보이고, 상대가 찾기에서 고를 수 있습니다. 서류는 상대에게 보이지 않습니다.</p>
+<div class="note"><b>주민등록번호 뒷자리는 가린 채 보내 주세요</b>발급할 때 뒷자리 비공개를 고를 수 있으면 비공개로 받으시고, 그렇지 않으면 종이나 스티커로 가린 뒤 찍어 주세요. 뒷자리가 보이는 서류는 받지 않고 바로 지웁니다.</div>
+${CHECK.map(([k,d])=>`<div class="row"><div><b>${k}</b><small>${d}</small></div><span class="${S.me.checks[k]?'ok':'meta'}">${S.me.checks[k]?'✔ 확인됨'+(S.me.checks[k]==='test'?'<br>(시험용)':''):'확인 전'}</span></div>`).join('')}
+<h2>서류는 이렇게 다룹니다</h2><p class="lead" style="margin:0">확인을 마치면 서류는 지우고, 어떤 항목을 언제 확인했는지만 남깁니다. ✔는 그 서류를 확인했다는 뜻이며 사람됨을 보증하지는 않습니다.</p>
+<p class="lead">범죄경력 서류는 법에 따라 받지 않습니다. 보내지 말아 주세요.</p>
+<div class="inv"><b>지금은 시험 기간이라 서류를 받지 않습니다</b><p class="hint">받기 시작하면 이 화면에 보내기 버튼이 생깁니다.</p></div><button class="btn" data-act="home">목록으로 돌아가기</button>`,
 
 edit:()=>head(2)+`<h1 tabindex="-1">내 정보 고치기</h1><p class="lead">고치는 동안에는 통화 신청을 받지 않습니다. 닉네임, 태어난 해, 성별은 바꿀 수 없습니다.</p>${about(S.me)}<p class="err" role="alert"></p><button class="btn" data-act="save">저장하기</button><button class="btn line" data-act="home">고치지 않고 돌아가기</button>`,
 
@@ -242,8 +272,9 @@ const err=t=>{const e=$('.err');if(e){e.textContent=t;if(t)e.scrollIntoView({blo
 async function refresh(first){
  if(S.view!=='home'&&!first)return;
  try{
-  const [s,l]=await Promise.all([api('state'),api('list')]);
+  const [s,l]=await Promise.all([api('state'),api('list',S.f&&S.f.a?{ageMin:S.f.a,ageMax:S.f.b}:{})]);
   if(S.view!=='home'&&!first)return;
+  if(!S.f){let o=null;try{o=JSON.parse(localStorage.getItem('dm_find'))}catch{}S.f=Object.assign(F0(),o||(s.me.wantMin?{a:s.me.wantMin,b:s.me.wantMax}:{}));if(!Array.isArray(S.f.chk))S.f.chk=[];if(S.f.a)l.list=(await api('list',{ageMin:S.f.a,ageMax:S.f.b})).list}
   const was=S.outs,wl=S.live,wi=S.inbox;Object.assign(S,s,{list:l.list});
   if(!first){
    for(const o of S.outs){const b=was.find(x=>x.id===o.id);if(!b||b.status===o.status)continue;
@@ -256,7 +287,7 @@ async function refresh(first){
   document.title=(S.inbox.length||S.live?'(새 소식) ':'')+'다이렉트 매칭 통화 시험';
   if(!first&&document.activeElement?.matches('#app select'))return;
   const sig=JSON.stringify([s,l,S.msg]);
-  if(first||sig!==lastSig){lastSig=sig;if(first)show('home');else{const y=scrollY,g=$('#gate'),val=g&&g.value,foc=g&&document.activeElement===g;$('#app').innerHTML=V.home();const n=$('#gate');if(n&&val)n.value=val;if(n&&foc)n.focus({preventScroll:true});scrollTo(0,y)}}
+  if(first||sig!==lastSig){lastSig=sig;if(first)show('home');else{const y=scrollY,g=$('#gate'),val=g&&g.value,foc=g&&document.activeElement===g;paint();const n=$('#gate');if(n&&val)n.value=val;if(n&&foc)n.focus({preventScroll:true});scrollTo(0,y)}}
  }catch(e){
   if(e.status===401){show('join');return}
   if(first){$('#app').innerHTML=head(1)+`<h1>연결하지 못했습니다</h1><p class="lead">${esc(e.message)}</p><button class="btn" data-act="home">다시 시도하기</button>`;return}
@@ -264,6 +295,7 @@ async function refresh(first){
  }
  if(first){clearInterval(poll);poll=setInterval(refresh,3000)}
 }
+function paint(){const d=$('#fm');if(d)S.fm=d.open;$('#app').innerHTML=V.home()}
 const home=msg=>{S.msg=msg||'';lastSig='';return refresh(true)};
 
 /* 통화 */
@@ -318,7 +350,8 @@ const A={
   d.sex=$('[name=sex]:checked')?.value||'';d.agree1=$('#agree1').checked;d.agree2=$('#agree2').checked;
   await api('join',d);await home()},
  home(){return home()},
- edit(){show('edit')},
+ edit(){show('edit')},papers(){show('papers')},
+ clear(){S.f=F0();keep();lastSig='';paint();return refresh()},
  async save(){await api('edit',aboutData());await home('내 정보를 고쳤습니다.')},
  start(){S.msg='';return start()},
  async enter(){S.msg='';await api('enter',{id:S.live.id,pass:$('#gate').value});S.live.entered=true;return start()},
@@ -351,7 +384,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  finally{busy=false;b.disabled=false}
 });
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.f){S.f[t.dataset.f]=t.value;t.blur();const y=scrollY;$('#app').innerHTML=V.home();scrollTo(0,y)}
+ const redo=()=>{keep();t.blur();const y=scrollY;paint();scrollTo(0,y)};
+ if(t.dataset.f){S.f[t.dataset.f]=t.value;redo()}
+ else if(t.name==='fc'){S.f.chk=$$('[name=fc]:checked').map(x=>x.value);redo()}
+ else if(t.name==='fq'){const on=t.value===AGEQ[1];S.f.a=on?(S.me.wantMin||30):null;S.f.b=on?(S.me.wantMax||45):null;redo();refresh()}
+ else if(t.id==='fa'||t.id==='fb'){let a=+$('#fa').value,b=+$('#fb').value;if(b-a<5){if(t.id==='fa'){b=Math.min(80,a+5);a=b-a<5?b-5:a}else{a=Math.max(20,b-5);b=b-a<5?a+5:b}}S.f.a=a;S.f.b=b;redo();refresh()}
+ else if(t.name==='aq')$('#aa').hidden=t.value!==AGEQ[1];
  else if(t.name==='q'){S.done=t.checked?[...S.done,t.value]:S.done.filter(x=>x!==t.value);$('#tb .thead span').textContent=S.done.length+'개 이야기함'}
  else if(t.name==='dq'||t.name==='days'||t.name==='tq'||t.id==='t1'||t.id==='t2'){
   if(t.name==='dq')$('#dd').hidden=t.value!==PICKDAY;

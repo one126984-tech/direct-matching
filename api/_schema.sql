@@ -19,3 +19,10 @@ create table messages (id bigint generated always as identity primary key, call_
 create index on messages (call_id, id);
 -- 관리자가 대화를 열어 보거나 처리한 기록
 create table admin_log (id bigint generated always as identity primary key, admin_id uuid not null references members(id), action text not null, report_id uuid references reports(id), member_id uuid references members(id), at timestamptz not null default now());
+create table settings (key text primary key, value jsonb not null);
+create table push_subs (endpoint text primary key, member_id uuid not null references members(id) on delete cascade, p256dh text not null, auth text not null, created_at timestamptz not null default now());
+create index on push_subs (member_id);
+-- 예약: 수락하면 정한 시각 앞뒤로 게이트번호 없이 들어간다
+create table bookings (id uuid primary key default gen_random_uuid(), from_member uuid not null references members(id), to_member uuid not null references members(id), kind text not null default 'call' check (kind in ('call','chat')), message text not null check (char_length(message) <= 60), at timestamptz not null, status text not null default 'pending' check (status in ('pending','accepted','declined','cancelled')), request_id uuid references call_requests(id), reminded boolean not null default false, created_at timestamptz not null default now(), check (from_member <> to_member));
+create unique index one_open_booking on bookings (from_member, to_member) where status='pending';
+create index on bookings (to_member, status);

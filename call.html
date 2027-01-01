@@ -160,7 +160,7 @@ const TOPIC={
 '미래':['5년 뒤에는 어떻게 살고 있을까요?','일을 언제까지 하고 싶으세요?','같이 배워 보고 싶은 것이 있으세요?','나이 들어서 꼭 해 보고 싶은 일은요?']};
 const RATE=['대화가 편안했어요','예의를 지켰어요','제 이야기를 잘 들어 주었어요','결혼을 진지하게 생각하고 있어요','소개 글과 실제 이야기가 같았어요'], LV=['그래요','보통','아니에요'];
 const WHY=['돈이나 투자를 권했어요','성적인 말이나 욕을 했어요','연락처를 억지로 물었어요','미혼이 아닌 것 같아요','그 밖의 이유'];
-const S={view:'',me:null,list:[],inbox:[],outs:[],talks:[],sales:[],rep:null,r1:null,ph:null,live:null,f:null,theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
+const S={view:'',me:null,list:[],inbox:[],outs:[],talks:[],books:[],push:'',sales:[],rep:null,r1:null,ph:null,live:null,f:null,theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
 let C=null, poll=0, busy=false, lastSig='';
 
 async function api(action,data={}){
@@ -196,7 +196,7 @@ return{days:!q?[]:q===PICKDAY?$$('[name=days]:checked').map(e=>e.value):[q],time
 const sumUp=()=>{const e=$('#sum');if(!e)return;const d=whenData(),m=span(d.times[0]);e.textContent=m&&+m[2]>=+m[3]?'끝나는 시간을 시작 시간보다 늦게 골라 주세요.':slot(d)?'이렇게 보입니다: '+slot(d):''};
 const aboutData=()=>{const g=n=>$$(`[name=${n}]:checked`).map(e=>e.value);return{region:$('#region').value,intro:$('#intro').value,timeEtc:$('#timeEtc').value,when:g('when')[0]||'',vals:g('vals'),smoke:g('smoke')[0]||'',drink:g('drink')[0]||'',kids:g('kids')[0]||'',home:g('home')[0]||'',...(g('aq')[0]===AGEQ[1]?{wantMin:+$('#a1').value,wantMax:+$('#a2').value}:{}),...whenData()}};
 const slot=p=>{const d=dayText(p.days),t=timeText(p.times);return[d==='모두 가능'&&t===ANY?ANY:[d==='모두 가능'?(t?'매일':'요일 모두 가능'):d,t].filter(Boolean).join(t.endsWith('빼고')?', ':' '),p.timeEtc].filter(Boolean).join(' / ')};
-const STATE={fast:['즉시응답','1분 안에 답합니다'],now:['대기 중','3분 안에 답합니다'],wait:['잠깐 자리 비움','10분 안에 답합니다'],busy:['이야기 중','끝나면 신청할 수 있습니다'],rest:['휴식','지금은 신청을 받지 않습니다'],later:['접속 안 함','들어오면 신청할 수 있습니다']};
+const STATE={fast:['즉시응답','1분 안에 답합니다'],now:['대기 중','3분 안에 답합니다'],wait:['잠깐 자리 비움','10분 안에 답합니다'],busy:['이야기 중','시간을 정해 신청할 수 있습니다'],rest:['휴식','시간을 정해 신청할 수 있습니다'],later:['접속 안 함','시간을 정해 신청할 수 있습니다']};
 const RANK=Object.keys(STATE), OPEN=['fast','now','wait'];
 const st=(p,long)=>`<span class="st ${p.at}"><i></i>${STATE[p.at][0]}${long?`<small>${STATE[p.at][1]}</small>`:''}</span>`;
 const RES={dismiss:'문제 없음',warn:'경고함',suspend:'이용 멈춤'};
@@ -204,10 +204,17 @@ const when=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'�
 const won=n=>n.toLocaleString('ko-KR')+'원';
 const clock=t=>{const d=new Date(t),h=d.getHours();return (h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(d.getMinutes()?' '+d.getMinutes()+'분':'')};
 const bio=p=>`<div class="chk">${badge(p)}</div><dl class="bio"><div><dt>나이와 지역</dt><dd>${esc(p.age)}, ${esc(p.region)}</dd></div>${[['결혼 시기',p.when],['중요한 것',p.vals.join(', ')],['한 줄 소개',p.intro],['담배',p.smoke],['술',p.drink],['아이 계획',p.kids],['살고 싶은 곳',p.home],['가능한 때',slot(p)]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+const kst=t=>new Date(t+9*36e5);
+const bookDays=()=>Array.from({length:8},(_,i)=>{const t=Date.now()+i*864e5,d=kst(t);return [d.toISOString().slice(0,10),(i===0?'오늘 ':i===1?'내일 ':'')+(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 ('+'일월화수목금토'[d.getUTCDay()]+')']});
+const bookTimes=()=>Array.from({length:36},(_,i)=>360+i*30).map(m=>[String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),hh(Math.floor(m/60))+(m%60?' 30분':'')]);
+const bookAt=()=>new Date($('#bd').value+'T'+$('#bt').value+':00+09:00').toISOString();
+const bookForm=p=>`<h2>시간을 정해 신청하기</h2>${slot(p)?`<p class="hint" style="margin:0">가능한 때: ${esc(slot(p))}</p>`:''}<fieldset><legend>어떻게 이야기할까요?</legend>${chips('kd',['통화','채팅'],'radio','통화')}<p class="hint" id="kh">20분 동안 목소리로 이야기합니다.</p></fieldset><div id="kc" hidden>${S.me.chatOk?'':CHATOK}</div>
+<div class="two" style="margin-top:16px"><select class="f" id="bd" aria-label="날짜">${bookDays().map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select><select class="f" id="bt" aria-label="시각">${bookTimes().map(([v,t])=>`<option value="${v}" ${v==='20:00'?'selected':''}>${t}</option>`).join('')}</select></div>
+<label class="f" for="msg">신청 글</label><textarea id="msg" maxlength="60" placeholder="상대는 이 글과 내 소개를 보고 정합니다"></textarea><div class="chips" style="margin-top:8px">${ASK.map(x=>`<button type="button" class="ex" data-ex="${x}">${x}</button>`).join('')}</div><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p><p class="err" role="alert"></p><button class="btn" data-book="${p.id}">예약 신청하기</button>`;
 const CHATOK='<label class="check"><input type="checkbox" id="ck"><span>안전을 위해 채팅 내용을 90일 동안 보관하는 데 동의합니다. 신고된 대화는 확인이 끝날 때까지 보관합니다. (채팅 필수)</span></label>';
 const ASK=['소개 글이 마음에 들어 신청합니다.','편하게 이야기 나누고 싶습니다.','생각이 비슷한 것 같아 신청합니다.'];
 function openWho(id){const p=S.list.find(x=>x.id===id);if(!p)return;const d=$('#who'),wait=S.outs.some(o=>o.to===id&&o.status==='pending');
- d.innerHTML=`<div class="top">${face(tone(p.sex))}<h2 id="wt" tabindex="-1" style="margin:0">${esc(p.nick)}</h2></div><p style="margin:12px 0 0">${st(p,1)}</p>${bio(p)}`+(wait?'<p class="lead">이미 신청했습니다. 답을 기다려 주세요.</p>':p.full?'<p class="lead">신청이 많이 몰린 분입니다. 조금 뒤에 다시 와 주세요.</p>':!p.fit?'<p class="lead">이야기하고 싶은 나이가 다른 분입니다.</p>':!OPEN.includes(p.at)?`<p class="lead">${STATE[p.at][1]}.</p>`:
+ d.innerHTML=`<div class="top">${face(tone(p.sex))}<h2 id="wt" tabindex="-1" style="margin:0">${esc(p.nick)}</h2></div><p style="margin:12px 0 0">${st(p,1)}</p>${bio(p)}`+(wait?'<p class="lead">이미 신청했습니다. 답을 기다려 주세요.</p>':p.full?'<p class="lead">신청이 많이 몰린 분입니다. 조금 뒤에 다시 와 주세요.</p>':!p.fit?'<p class="lead">이야기하고 싶은 나이가 다른 분입니다.</p>':!OPEN.includes(p.at)?(S.books.some(x=>x.id===p.id)?'<p class="lead">이미 예약이 있습니다. 목록 위쪽에서 확인해 주세요.</p>':`<p class="lead">${STATE[p.at][1]}.</p>${bookForm(p)}`):
  `<fieldset><legend>어떻게 이야기할까요?</legend>${chips('kd',['통화','채팅'],'radio','통화')}<p class="hint" id="kh">20분 동안 목소리로 이야기합니다.</p></fieldset><div id="kc" hidden>${S.me.chatOk?'':CHATOK}</div>
 <label class="f" for="msg">신청 글</label><textarea id="msg" maxlength="60" placeholder="상대는 이 글과 내 소개를 보고 정합니다"></textarea><div class="chips" style="margin-top:8px">${ASK.map(x=>`<button type="button" class="ex" data-ex="${x}">${x}</button>`).join('')}</div><p class="hint">60자까지. 연락처는 적을 수 없습니다.</p><p class="err" role="alert"></p><button class="btn" data-ask="${p.id}">신청하기</button>`)+'<button class="btn line" data-close>닫기</button>';
  d.showModal();$('#wt').focus()}
@@ -230,11 +237,11 @@ ${inApp?`<div class="note"><b>카카오톡 안에서는 통화가 안 될 수 �
 ${about({})}
 <div style="margin-top:20px"><label class="check"><input type="checkbox" id="agree1"><span>통화 기능을 확인하는 무료 시험이며, 적은 내용이 시험 참가자에게 보이는 데 동의합니다. (필수)</span></label>
 <label class="check"><input type="checkbox" id="agree2"><span>안전을 위해 통화한 상대와 시각, 통화 뒤 평가를 회사가 보관하는 데 동의합니다. 통화 내용은 녹음하지 않습니다. (필수)</span></label></div>
-<p class="err" role="alert"></p><button class="btn" data-act="join">들어가기</button>`,
+<p class="hint">자세한 내용: <a href="terms.html" target="_blank" rel="noopener">이용약관 초안</a>, <a href="privacy.html" target="_blank" rel="noopener">개인정보 안내 초안</a></p><p class="err" role="alert"></p><button class="btn" data-act="join">들어가기</button>`,
 
 home:()=>{const F=S.f,m=S.me,L=S.list.filter(hit),nMore=MORE.filter(k=>F[k]).length,any=F.region||F.st||F.a||F.chk.length||nMore;
 const same=p=>p.vals.filter(v=>m.vals.includes(v)).length,sent=p=>S.outs.some(o=>o.to===p.id&&o.status==='pending');
-const card=p=>`<button class="who ${OPEN.includes(p.at)?'':'off'}" data-who="${p.id}"><span class="top">${face(tone(p.sex))}<span>${st(p)}<b class="name">${esc(p.nick)}</b><span class="meta">${esc(p.age)}, ${esc(p.region)}</span>${p.intro?`<span class="say">${esc(p.intro)}</span>`:''}</span></span><span class="chk">${badge(p)}</span><span class="tags">${sent(p)?'답을 기다리는 중':p.full?'신청이 많습니다':!p.fit?'이야기하고 싶은 나이가 다른 분':p.at==='later'?esc(slot(p)||'지금은 자리에 없습니다'):same(p)?`중요하게 생각하는 것 ${same(p)}개가 같습니다`:'소개 보기'}</span></button>`;
+const card=p=>`<button class="who ${OPEN.includes(p.at)?'':'off'}" data-who="${p.id}"><span class="top">${face(tone(p.sex))}<span>${st(p)}<b class="name">${esc(p.nick)}</b><span class="meta">${esc(p.age)}, ${esc(p.region)}</span>${p.intro?`<span class="say">${esc(p.intro)}</span>`:''}</span></span><span class="chk">${badge(p)}</span><span class="tags">${sent(p)?'답을 기다리는 중':p.full?'신청이 많습니다':!p.fit?'이야기하고 싶은 나이가 다른 분':p.at==='later'?esc(slot(p)||'시간을 정해 신청할 수 있습니다'):same(p)?`중요하게 생각하는 것 ${same(p)}개가 같습니다`:'소개 보기'}</span></button>`;
 const sect=(ks,t,none)=>{const A=L.filter(p=>ks.includes(p.at)).sort((a,b)=>RANK.indexOf(a.at)-RANK.indexOf(b.at)||same(b)-same(a));return A.length?`<h2>${t} <span class="meta">${A.length}명</span></h2>${A.map(card).join('')}`:none?`<h2>${t}</h2><p class="lead" style="margin:0">${none}</p>`:''};
 const v=S.live,kt=v&&v.kind==='chat'?'채팅':'통화';
 const top=v?`<div class="inv" style="text-align:center">`+(v.endsAt?`<b>${esc(v.nick)}님과 ${kt} 중입니다</b><button class="btn" data-act="start">${kt}${kt==='통화'?'로':'으로'} 돌아가기</button><button class="btn line" data-act="drop">${kt} 끝내기</button>`
@@ -245,9 +252,11 @@ const top=v?`<div class="inv" style="text-align:center">`+(v.endsAt?`<b>${esc(v.
 +S.outs.filter(o=>o.status==='pending').map(o=>`<div class="inv"><div class="row" style="padding:0;border:0"><div><b>${esc(o.nick)}님의 답을 기다리는 중</b><small>번호가 오면 여기에 나타납니다</small></div><button class="btn small line" data-cancel="${o.id}">취소</button></div></div>`).join('');
 const sel=(k,t,list)=>`<select class="f" data-f="${k}" aria-label="${t}"><option value="">${t}</option>${list.map(x=>`<option ${F[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
 return head(2)+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1><p class="err" role="alert">${esc(S.msg)}</p>${m.notice?`<div class="note"><b>꼭 읽어 주세요</b>${esc(m.notice)}<button class="btn" data-act="noticeOk">확인했습니다</button></div>`:''}<div aria-live="polite">${top}</div>
+${S.books.length?`<h2>예약</h2>${S.books.map(x=>`<div class="inv"><div class="name">${when(x.at)}</div><div style="font-weight:700">${esc(x.nick)}님과 ${x.kind==='chat'?'채팅':'통화'}</div>${x.status==='accepted'?(x.open?`<button class="btn" data-go-book="${x.book}">들어가기</button>`:'<p class="hint">10분 전부터 이곳에 들어가기 버튼이 생깁니다.</p>')+`<div class="two"><button class="btn line" data-ics="${x.book}">달력에 넣기</button><button class="btn line" data-nobook="${x.book}">약속 취소</button></div>`:x.mine?`<p class="hint">답을 기다리고 있습니다.</p><button class="btn line" data-nobook="${x.book}">신청 취소</button>`:`<p class="msg">${esc(x.message)}</p>${bio(x)}<div class="two"><button class="btn" data-yesbook="${x.book}" data-k="${x.kind}">약속하기</button><button class="btn line" data-declbook="${x.book}">다음에요</button></div>`}</div>`).join('')}`:''}
 <div class="wait"><b>내 상태</b><div class="three" role="group" aria-label="내 상태" style="margin-top:10px">${[['fast','즉시응답'],['wait','대기'],['rest','휴식']].map(([k,t])=>`<button class="btn small line md" data-mode="${k}" aria-pressed="${m.mode===k}">${t}</button>`).join('')}</div>
 <p class="hint">${m.mode==='fast'?'1분 안에 답하는 분으로 맨 위에 보입니다. 신청을 놓치면 대기로 바뀝니다.':m.mode==='rest'?'목록에 휴식으로 보이고 신청을 받지 않습니다.':'화면을 열어 둔 동안 신청을 받습니다.'}</p>
-${m.mode!=='wait'?'':m.waitUntil?`<div class="row" style="padding:10px 0 0;border:0"><div><b>${clock(m.waitUntil)}까지 화면을 닫아도 대기</b><small>아직 알림은 가지 않으니 가끔 열어 보세요.</small></div><button class="btn small line" data-wait="0">끄기</button></div>`:`<p class="hint" style="margin:12px 0 8px;font-weight:700">화면을 닫아도 대기하기</p><div class="three">${[[30,'30분'],[60,'1시간'],[120,'2시간']].map(([n,t])=>`<button class="btn small line" data-wait="${n}">${t}</button>`).join('')}</div>`}</div>
+${m.mode!=='wait'?'':m.waitUntil?`<div class="row" style="padding:10px 0 0;border:0"><div><b>${clock(m.waitUntil)}까지 화면을 닫아도 대기</b><small>${S.push==='on'?'신청이 오면 알림을 보내 드립니다.':'알림을 켜야 신청이 온 것을 알 수 있습니다.'}</small></div><button class="btn small line" data-wait="0">끄기</button></div>`:`<p class="hint" style="margin:12px 0 8px;font-weight:700">화면을 닫아도 대기하기</p><div class="three">${[[30,'30분'],[60,'1시간'],[120,'2시간']].map(([n,t])=>`<button class="btn small line" data-wait="${n}">${t}</button>`).join('')}</div>`}
+<div class="row" style="padding:14px 0 0;margin-top:14px;border-top:1px solid var(--line);border-bottom:0"><div><b>휴대폰 알림</b><small>${S.push==='on'?'켜져 있습니다. 화면을 닫아도 알려 드립니다.':S.push==='denied'?'막혀 있습니다. 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.':S.push==='no'?(/iPhone|iPad/.test(navigator.userAgent)?'아이폰은 홈 화면에 추가한 뒤 그 아이콘으로 열어야 켤 수 있습니다.':'이 브라우저에서는 알림을 쓸 수 없습니다. 크롬에서 열어 주세요.'):'신청과 게이트번호, 약속을 알려 드립니다.'}</small></div>${S.push==='on'||S.push==='off'?`<button class="btn small ${S.push==='on'?'line':''}" data-act="push">${S.push==='on'?'끄기':'켜기'}</button>`:''}</div></div>
 <h2>찾기 <span class="meta">${any?'이 조건 ':''}${L.length}명</span></h2><div class="two">${sel('st','상태 모두',OPEN.map(k=>STATE[k][0]))}${sel('region','지역 모두',REG)}</div>
 <fieldset style="margin-top:14px"><legend>나이</legend>${chips('fq',AGEQ,'radio',F.a?AGEQ[1]:AGEQ[0])}${F.a?`<div class="span">${ageSpan('fa','fb',F.a,F.b)}</div>`:''}</fieldset>
 <fieldset style="margin-top:14px"><legend>확인된 분만 보기</legend>${chips('fc',CHECK.map(c=>c[0]),'checkbox',F.chk)}</fieldset>
@@ -303,7 +312,7 @@ ${CHECK.map(([k,d])=>`<div class="row"><div><b>${k}</b><small>${d}</small></div>
 <p class="lead">범죄경력 서류는 법에 따라 받지 않습니다. 보내지 말아 주세요.</p>
 <div class="inv"><b>지금은 시험 기간이라 서류를 받지 않습니다</b><p class="hint">받기 시작하면 이 화면에 보내기 버튼이 생깁니다.</p></div><button class="btn" data-act="home">목록으로 돌아가기</button>`,
 
-edit:()=>head(2)+`<h1 tabindex="-1">내 정보 고치기</h1><p class="lead">고치는 동안에는 통화 신청을 받지 않습니다. 닉네임, 태어난 해, 성별은 바꿀 수 없습니다.</p>${about(S.me)}<p class="err" role="alert"></p><button class="btn" data-act="save">저장하기</button><button class="btn line" data-act="home">고치지 않고 돌아가기</button>`,
+edit:()=>head(2)+`<h1 tabindex="-1">내 정보 고치기</h1><p class="lead">고치는 동안에는 통화 신청을 받지 않습니다. 닉네임, 태어난 해, 성별은 바꿀 수 없습니다.</p>${about(S.me)}<p class="err" role="alert"></p><button class="btn" data-act="save">저장하기</button><button class="btn line" data-act="home">고치지 않고 돌아가기</button><h2>그만 이용하기</h2><p class="lead" style="margin:0">탈퇴하면 소개와 확인 표시가 지워지고 되돌릴 수 없습니다. 쓰던 초대 코드로 다시 가입할 수도 없습니다.</p><button class="btn line" data-act="leave1" style="color:var(--red)">탈퇴하기</button>`,
 
 call:()=>head(3)+`<h1 tabindex="-1" style="font-size:24px">눈을 감고, 천천히 들어 보세요</h1>
 <div class="call" id="cb"><div>${esc(S.other)}님과의 통화</div><div class="time" id="tm" role="timer">연결 중</div><div class="net" id="net" role="status">마이크를 켜고 있습니다</div>
@@ -341,19 +350,20 @@ async function refresh(first){
   const [s,l]=await Promise.all([api('state'),api('list',S.f&&S.f.a?{ageMin:S.f.a,ageMax:S.f.b}:{})]);
   if(S.view!=='home'&&!first)return;
   if(!S.f){let o=null;try{o=JSON.parse(localStorage.getItem('dm_find'))}catch{}S.f=Object.assign(F0(),o||(s.me.wantMin?{a:s.me.wantMin,b:s.me.wantMax}:{}));if(!Array.isArray(S.f.chk))S.f.chk=[];if(S.f.a)l.list=(await api('list',{ageMin:S.f.a,ageMax:S.f.b})).list}
-  const was=S.outs,wl=S.live,wi=S.inbox;Object.assign(S,s,{list:l.list});
+  const was2=S.books,was=S.outs,wl=S.live,wi=S.inbox;Object.assign(S,s,{list:l.list});
   if(!first){
    for(const o of S.outs){const b=was.find(x=>x.id===o.id);if(!b||b.status===o.status)continue;
     if(o.status==='declined')S.msg=o.nick+'님이 지금은 어렵다고 합니다. 다른 분께 신청해 보세요.';
     if(o.status==='expired')S.msg=o.nick+'님의 답이 없어 취소되었습니다.'}
    if(wl&&!S.live&&!wl.endsAt)S.msg=wl.nick+'님과의 연결이 취소되었거나 시간이 지났습니다.';
-   const ring=S.inbox.some(x=>!wi.some(y=>y.req===x.req))||(S.live&&(!wl||wl.entered!==S.live.entered));
+   for(const o of was2){const n=S.books.find(x=>x.book===o.book);if(o.mine&&o.status==='pending'){if(!n&&new Date(o.at)>new Date())S.msg=o.nick+'님이 그 시간은 어렵다고 합니다.';else if(n&&n.status==='accepted')S.msg=o.nick+'님과 약속이 잡혔습니다.'}}
+   const ring=S.books.some(x=>!x.mine&&x.status==='pending'&&!was2.some(y=>y.book===x.book))||S.inbox.some(x=>!wi.some(y=>y.req===x.req))||(S.live&&(!wl||wl.entered!==S.live.entered));
    if(s.me.late)S.msg='답하지 않은 신청이 있어 즉시응답에서 대기로 바꾸었습니다.';
    if(ring){S.msg='';try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}if($('#who').open)$('#who').close()}
   }
   document.title=(S.inbox.length||S.live?'(새 소식) ':'')+'다이렉트 매칭 통화 시험';
   if(!first&&document.activeElement?.matches('#app select'))return;
-  const sig=JSON.stringify([s,l,S.msg]);
+  const sig=JSON.stringify([s,l,S.msg,S.push]);
   if(first||sig!==lastSig){lastSig=sig;if(first)show('home');else{const y=scrollY,g=$('#gate'),val=g&&g.value,foc=g&&document.activeElement===g;paint();const n=$('#gate');if(n&&val)n.value=val;if(n&&foc)n.focus({preventScroll:true});scrollTo(0,y)}}
  }catch(e){
   if(e.status===401){show('join');return}
@@ -445,6 +455,12 @@ const A={
   await api('join',d);await home()},
  home(){return home()},
  edit(){show('edit')},papers(){show('papers')},
+ async push(){
+  if(S.push==='on'){const g=await navigator.serviceWorker.ready,u=await g.pushManager.getSubscription();if(u){await api('pushOff',{endpoint:u.endpoint});await u.unsubscribe()}S.push='off'}
+  else{const p=await Notification.requestPermission();if(p!=='granted'){S.push=p==='denied'?'denied':'off'}else{const g=await navigator.serviceWorker.ready,{key}=await api('pushKey');let u;try{u=await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})}catch{throw Error('알림을 켜지 못했습니다. 크롬에서 열었는지 확인해 주세요.')}await api('pushOn',{sub:u.toJSON()});S.push='on'}}
+  S.msg=S.push==='on'?'알림을 켰습니다.':'';lastSig='';await refresh()},
+ leave1(){const g=$('#who');g.innerHTML='<h2 id="wt">정말 탈퇴할까요?</h2><p class="lead">소개, 확인 표시, 알림 설정이 바로 지워지고 잡아 둔 약속이 취소됩니다. 되돌릴 수 없습니다.</p><p class="hint">안전을 위해 채팅은 90일, 통화한 기록과 신고는 정해진 기간 동안 보관됩니다.</p><p class="err" role="alert"></p><button class="btn" data-close>계속 이용하기</button><button class="btn line" data-act="leave2" style="color:var(--red)">탈퇴하기</button>';g.showModal()},
+ async leave2(){await api('leave',{sure:true});$('#who').close();clearInterval(poll);S.view='bye';$('#app').innerHTML=head(1)+'<h1 tabindex="-1">탈퇴했습니다</h1><p class="lead">그동안 함께해 주셔서 고맙습니다.</p>'},
  async reports(){S.msg='';S.rep=await api('reports');show('reports')},
  async repDone(){const x=$('[name=rs]:checked');if(!x)throw Error('처리 방법을 골라 주세요.');S.rep=await api('reportDone',{id:S.r1.id,result:x.value,note:$('#nt').value,unblock:$('#ub').checked});S.msg='신고를 처리했습니다.';show('reports')},
  async noticeOk(){await api('noticeOk');await refresh()},
@@ -477,6 +493,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  try{
   if(d.act)await A[d.act](b);
   else if(d.ask){const ch=$('[name=kd]:checked').value==='채팅';if(ch&&!S.me.chatOk){if(!$('#ck').checked)throw Error('채팅 내용을 보관하는 데 동의해 주세요.');await api('chatOk');S.me.chatOk=true}await api('request',{to:d.ask,message:$('#msg').value,kind:ch?'chat':'call'});$('#who').close();S.msg='';await refresh();scrollTo(0,0)}
+  else if(d.book){const ch=$('[name=kd]:checked').value==='채팅';if(ch&&!S.me.chatOk){if(!$('#ck').checked)throw Error('채팅 내용을 보관하는 데 동의해 주세요.');await api('chatOk');S.me.chatOk=true}await api('book',{to:d.book,kind:ch?'chat':'call',message:$('#msg').value,at:bookAt()});$('#who').close();S.msg='예약을 신청했습니다.';await refresh();scrollTo(0,0)}
+  else if(d.yesbook){if(d.k==='chat'&&!S.me.chatOk){const g=$('#who');g.innerHTML=`<h2 id="wt">채팅 전에 확인해 주세요</h2>${CHATOK}<p class="err" role="alert"></p><button class="btn" data-agreebook="${d.yesbook}">동의하고 약속하기</button><button class="btn line" data-close>닫기</button>`;g.showModal()}else{await api('bookAnswer',{id:d.yesbook,accept:true});S.msg='약속을 잡았습니다.';await refresh()}}
+  else if(d.agreebook){if(!$('#ck').checked)throw Error('동의 칸에 체크해 주세요.');await api('chatOk');S.me.chatOk=true;await api('bookAnswer',{id:d.agreebook,accept:true});$('#who').close();S.msg='약속을 잡았습니다.';await refresh()}
+  else if(d.declbook){await api('bookAnswer',{id:d.declbook,accept:false});S.msg='';await refresh()}
+  else if(d.nobook){await api('bookCancel',{id:d.nobook});S.msg='예약을 취소했습니다.';await refresh()}
+  else if(d.goBook){S.msg='';await api('bookGo',{id:d.goBook});const s=await api('state');S.live=s.live;if(S.live)await A.start();else await refresh()}
+  else if(d.ics){const x=S.books.find(y=>y.book===d.ics),z=t=>new Date(t).toISOString().replace(/[-:]|\.\d{3}/g,''),T=new Date(x.at).getTime();const u=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//direct-matching//KO','BEGIN:VEVENT','UID:'+x.book+'@directmatching.kr','DTSTAMP:'+z(Date.now()),'DTSTART:'+z(T),'DTEND:'+z(T+12e5),'SUMMARY:약속된 이야기 시간','BEGIN:VALARM','TRIGGER:-PT10M','ACTION:DISPLAY','DESCRIPTION:10분 전입니다','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')],{type:'text/calendar'})),a=document.createElement('a');a.href=u;a.download='appointment.ics';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);S.msg='내려받은 일정을 누르면 달력에 들어가고 10분 전에 알려 줍니다.'}
   else if(d.rep){S.r1=await api('reportGet',{id:d.rep});show('rep1')}
   else if(d.onMember){S.rep=await api('memberOn',{id:d.onMember});S.msg='이용을 다시 열었습니다.';show('reports')}
   else if(d.talk){await openPhoto(d.talk)}
@@ -513,6 +536,8 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='t1'||t.id==='t2')S.spanSet=1;
   sumUp()}
  else if(t.name==='vals'&&$$('[name=vals]:checked').length>3)t.checked=false});
+(async()=>{if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){S.push='no';return}
+ try{await navigator.serviceWorker.register('/sw.js');const g=await navigator.serviceWorker.ready,u=await g.pushManager.getSubscription();S.push=Notification.permission==='denied'?'denied':u?'on':'off';if(u)api('pushOn',{sub:u.toJSON()}).catch(()=>{})}catch{S.push='no'}})();
 AgoraRTC.setLogLevel(3);try{AgoraRTC.disableLogUpload()}catch{}
 home();
 </script>

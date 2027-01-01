@@ -1,5 +1,6 @@
 const { neon } = require('@neondatabase/serverless');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
+const webpush = require('web-push');
 const { make, Bad, COOKIE } = require('./_core');
 
 const buildToken = (id, cert, ch, uid, sec) => RtcTokenBuilder.buildTokenWithUid(id, cert, ch, uid, RtcRole.PUBLISHER, sec, sec);
@@ -12,7 +13,7 @@ function ready() {
   run = make({
     q: (text, params = []) => sql.query(text, params),
     appId: process.env.AGORA_APP_ID || 'fd86196f3e554ec086cf672171e6642b',
-    cert: AGORA_APP_CERTIFICATE.trim(), buildToken,
+    cert: AGORA_APP_CERTIFICATE.trim(), buildToken, webpush,
   });
   return run;
 }

@@ -63,7 +63,34 @@ const LIVE = `r.status='accepted' and c.ended_at is null and (
   or (c.ends_at is null and c.created_at > now() - interval '10 minutes')
   or c.ends_at > now())`;
 
-function make({ q, appId, cert, buildToken }) {
+// 알림 주소는 브라우저 회사 것만 받는다
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+const BOOK_OPEN = `b.at between now() - interval '20 minutes' and now() + interval '10 minutes'`;
+
+function make({ q, appId, cert, buildToken, webpush }) {
+  let vapid, lastRemind = 0;
+  async function keys() {
+    if (vapid) return vapid;
+    let [x] = await q(`select value from settings where key='vapid'`);
+    if (!x) {
+      await q(`insert into settings (key,value) values ('vapid',$1::jsonb) on conflict do nothing`, [JSON.stringify(webpush.generateVAPIDKeys())]);
+      [x] = await q(`select value from settings where key='vapid'`);
+    }
+    return (vapid = x.value);
+  }
+  // 화면을 보고 있지 않은 회원에게만 보낸다. 잠금 화면에 보이므로 이름이나 내용은 넣지 않는다.
+  async function notify(ids, body, tag) {
+    try {
+      const subs = await q(`select s.* from push_subs s join members m on m.id=s.member_id where s.member_id = any($1::uuid[]) and m.status='active'
+        and coalesce(m.last_seen_at < now() - interval '8 seconds', true)`, [ids]);
+      if (!subs.length) return;
+      const k = await keys();
+      await Promise.all(subs.map(s => webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ body, tag }),
+        { vapidDetails: { subject: 'https://www.directmatching.kr', publicKey: k.publicKey, privateKey: k.privateKey }, TTL: 600, urgency: 'high', timeout: 4000 })
+        .catch(async e => { if (e && (e.statusCode === 404 || e.statusCode === 410)) await q('delete from push_subs where endpoint=$1', [s.endpoint]); })));
+    } catch (e) { console.error('push error', e && e.message); }
+  }
+  const adminIds = async () => (await q(`select id from members where is_admin and status='active'`)).map(x => x.id);
   const passOf = id => String(crypto.createHmac('sha256', cert).update('pass:' + id).digest().readUInt32BE(0) % 10000).padStart(4, '0');
   const age = y => { const a = new Date().getFullYear() - y, d = Math.floor(a / 10) * 10, r = a % 10; return `${d}대 ${r < 4 ? '초반' : r < 7 ? '중반' : '후반'}`; };
   const card = m => ({ id: m.id, nick: m.nickname, sex: m.sex, age: age(m.birth_year), region: m.region, when: m.marry_when, intro: m.intro, vals: m.vals, days: m.days, times: m.times, timeEtc: m.time_etc, smoke: m.smoke, drink: m.drink, kids: m.kids, home: m.home_region, checks: m.checks || {} });
@@ -124,7 +151,17 @@ function make({ q, appId, cert, buildToken }) {
   async function stop(id) {
     await q(`update members set status='suspended', wait_until=null where id=$1`, [id]);
     await q(`update calls c set ended_at=now(), end_reason='report' from call_requests r where r.id=c.request_id and (r.from_member=$1 or r.to_member=$1) and c.ended_at is null`, [id]);
+    await q(`update bookings set status='cancelled' where (from_member=$1 or to_member=$1) and status in ('pending','accepted')`, [id]);
     await q(`update call_requests r set status='cancelled' where (from_member=$1 or to_member=$1) and (status='pending' or (status='accepted' and not exists (select 1 from calls c where c.request_id=r.id)))`, [id]);
+  }
+  // 30분 안쪽에 이미 잡힌 약속이 있는지
+  const clash = async (id, at) => (await q(`select 1 from bookings where status='accepted' and (from_member=$1 or to_member=$1) and at > $2::timestamptz - interval '30 minutes' and at < $2::timestamptz + interval '30 minutes' limit 1`, [id, new Date(at).toISOString()])).length > 0;
+  // 누군가 접속해 있을 때 10분 안에 시작할 약속을 알린다
+  async function remind() {
+    if (Date.now() - lastRemind < 20e3) return;
+    lastRemind = Date.now();
+    const rows = await q(`update bookings set reminded=true where status='accepted' and not reminded and request_id is null and at between now() - interval '5 minutes' and now() + interval '10 minutes' returning from_member, to_member`);
+    for (const x of rows) await notify([x.from_member, x.to_member], '곧 약속한 시간입니다. 들어와서 기다려 주세요.', 'book');
   }
   const admin = me => { if (!me.is_admin) throw new Bad('관리자만 할 수 있습니다.', 403); };
 
@@ -269,6 +306,11 @@ function make({ q, appId, cert, buildToken }) {
         order by r.created_at limit ${MAX_IN}`, [me.id]);
       const outs = await q(`select r.id, r.to_member "to", m.nickname nick, case when r.status='pending' and r.expires_at<=now() then 'expired' else r.status end status
         from call_requests r join members m on m.id=r.to_member where r.from_member=$1 and r.created_at > now() - interval '30 minutes' order by r.created_at desc limit 10`, [me.id]);
+      await remind();
+      const books = (await q(`select b.id book, b.kind "bkind", b.message, b.at, b.status bstatus, b.from_member=$1 mine, ${BOOK_OPEN} open, m.*, ${CHECKS} from bookings b
+        join members m on m.id = case when b.from_member=$1 then b.to_member else b.from_member end
+        where (b.from_member=$1 or b.to_member=$1) and ((b.status='pending' and b.at>now()) or (b.status='accepted' and b.at>now()-interval '20 minutes' and b.request_id is null)) and m.status='active' and ${NOBLOCK('$1', 'm.id')}
+        order by b.at limit 20`, [me.id])).map(x => ({ ...card(x), book: x.book, kind: x.bkind, message: x.message, at: x.at, status: x.bstatus, mine: x.mine, open: x.open }));
       const talks = await q(`select distinct on (m.id) c.id "callId", m.nickname nick, m.sex,
           exists (select 1 from photo_consents p where p.call_id=c.id and p.member_id=m.id and p.status='yes' and p.at>now()-interval '24 hours'
             and not exists (select 1 from photo_consents y where y.call_id=c.id and y.member_id=$1 and y.stage=p.stage)) asked
@@ -278,7 +320,7 @@ function make({ q, appId, cert, buildToken }) {
         order by m.id, c.created_at desc limit 20`, [me.id]);
       const [mc] = await q(`select ${CHECKS} from members m where m.id=$1`, [me.id]);
       return {
-        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, notice: me.notice, todo: me.is_admin ? (await q(`select count(*)::int n from reports where status='open'`))[0].n : 0, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks,
+        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, notice: me.notice, todo: me.is_admin ? (await q(`select count(*)::int n from reports where status='open'`))[0].n : 0, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks, books,
         inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message, kind: x.kind })),
         live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at, kind: l.kind } : null,
       };
@@ -293,6 +335,82 @@ function make({ q, appId, cert, buildToken }) {
           and ($4::int is null or ${YEAR} - m.birth_year between $4::int and $5::int)
         order by online desc, waiting desc, m.last_seen_at desc nulls last limit 200`, [me.id, me.sex, me.birth_year, lo, hi]);
       return { list: rows.map(m => ({ ...card(m), at: m.busy ? 'busy' : m.online ? (m.mode === 'rest' ? 'rest' : m.mode === 'fast' ? 'fast' : 'now') : m.waiting ? 'wait' : 'later', full: m.full_in, fit: m.fit })) };
+    },
+    async pushKey() { return { key: (await keys()).publicKey }; },
+    async pushOn(b, me) {
+      const s = b.sub || {}, k = s.keys || {};
+      let host = '';
+      try { const u = new URL(s.endpoint); if (u.protocol === 'https:' && !u.port && !u.username) host = u.hostname; } catch {}
+      if (!PUSH_HOST.test(host) || String(s.endpoint).length > 1000 || ![k.p256dh, k.auth].every(x => typeof x === 'string' && /^[\w-]{10,200}=*$/.test(x))) throw new Bad('이 휴대폰에서는 알림을 켤 수 없습니다.');
+      await q(`insert into push_subs (endpoint,member_id,p256dh,auth) values ($1,$2,$3,$4) on conflict (endpoint) do update set member_id=excluded.member_id, p256dh=excluded.p256dh, auth=excluded.auth`, [s.endpoint, me.id, k.p256dh, k.auth]);
+      await q(`delete from push_subs where member_id=$1 and endpoint not in (select endpoint from push_subs where member_id=$1 order by created_at desc limit 5)`, [me.id]);
+      return { ok: true };
+    },
+    async pushOff(b, me) { await q('delete from push_subs where member_id=$1 and endpoint=$2', [me.id, str(b.endpoint, 1000)]); return { ok: true }; },
+    async book(b, me) {
+      const to = uuid(b.to), message = str(b.message, 60), kind = b.kind === 'chat' ? 'chat' : 'call', at = new Date(typeof b.at === 'string' ? b.at : NaN), t = at.getTime();
+      if (!message) throw new Bad('신청 글을 적어 주세요.');
+      if (contact(message)) throw new Bad('신청 글에 연락처나 링크는 적을 수 없습니다.');
+      if (kind === 'chat' && !me.agreed_chat_at) throw new Bad('채팅 저장에 먼저 동의해 주세요.');
+      if (!(t > Date.now() + 15 * 60e3) || t > Date.now() + 8 * 86400e3 || t % (30 * 60e3)) throw new Bad('지금부터 15분 뒤, 일주일 안의 시간을 골라 주세요.');
+      const [x] = await q(`select coalesce(${YEAR} - $4::int between m.want_min and m.want_max, true) fit from members m where m.id=$1 and m.sex<>$3 and m.status='active' and ${NOBLOCK('$2', 'm.id')}`, [to, me.id, me.sex, me.birth_year]);
+      if (!x) throw new Bad('지금은 신청할 수 없는 분입니다.');
+      if (!x.fit) throw new Bad('이야기하고 싶은 나이가 다른 분입니다.');
+      const [n] = await q(`select count(*) filter (where from_member=$1)::int o, count(*) filter (where to_member=$2)::int i from bookings where status='pending' and at>now() and (from_member=$1 or to_member=$2)`, [me.id, to]);
+      if (n.o >= 3) throw new Bad('답을 기다리는 예약은 3개까지입니다.');
+      if (n.i >= 10) throw new Bad('예약이 많이 몰린 분입니다. 조금 뒤에 신청해 주세요.');
+      const [no] = await q(`select 1 from bookings where from_member=$1 and to_member=$2 and status='declined' and created_at > now() - interval '${REST}'`, [me.id, to]);
+      if (no) throw new Bad('방금 어렵다고 답한 분입니다. 다른 분께 신청해 주세요.');
+      if (await clash(me.id, at)) throw new Bad('그 시간에 다른 약속이 있습니다.');
+      await q(`update bookings set status='cancelled' where from_member=$1 and to_member=$2 and status='pending' and at<=now()`, [me.id, to]);
+      const [y] = await q(`insert into bookings (from_member,to_member,kind,message,at) values ($1,$2,$3,$4,$5) on conflict do nothing returning id`, [me.id, to, kind, message, at.toISOString()]);
+      if (!y) throw new Bad('이미 예약을 신청한 분입니다.');
+      await notify([to], '시간을 정한 예약 신청이 왔습니다.', 'book');
+      return { ok: true };
+    },
+    async bookAnswer(b, me) {
+      const id = uuid(b.id), yes = b.accept === true;
+      const [x] = await q(`select * from bookings where id=$1 and to_member=$2 and status='pending' and at>now()`, [id, me.id]);
+      if (!x) throw new Bad('예약이 취소되었거나 시간이 지났습니다.');
+      if (yes) {
+        if (x.kind === 'chat' && !me.agreed_chat_at) throw new Bad('채팅 저장에 먼저 동의해 주세요.');
+        if (await clash(me.id, x.at)) throw new Bad('그 시간에 다른 약속이 있습니다.');
+        if (await clash(x.from_member, x.at)) throw new Bad('신청한 분이 그 시간에 다른 약속을 잡았습니다.');
+      }
+      const [y] = await q(`update bookings set status=$2 where id=$1 and status='pending' returning id`, [id, yes ? 'accepted' : 'declined']);
+      if (!y) throw new Bad('예약이 취소되었거나 시간이 지났습니다.');
+      await notify([x.from_member], yes ? '예약이 잡혔습니다. 시간을 확인해 주세요.' : '예약 신청에 답이 왔습니다.', 'book');
+      return { ok: true };
+    },
+    async bookCancel(b, me) {
+      const [x] = await q(`update bookings set status='cancelled' where id=$1 and (from_member=$2 or to_member=$2) and (status='accepted' or (status='pending' and from_member=$2)) and request_id is null returning from_member, to_member, status`, [uuid(b.id), me.id]);
+      if (x) await notify([x.from_member === me.id ? x.to_member : x.from_member], '예약이 취소되었습니다.', 'book');
+      return { ok: true };
+    },
+    async bookGo(b, me) {
+      const id = uuid(b.id);
+      const [x] = await q(`select b.* from bookings b where b.id=$1 and (b.from_member=$2 or b.to_member=$2) and b.status='accepted' and ${BOOK_OPEN} and ${NOBLOCK('b.from_member', 'b.to_member')}`, [id, me.id]);
+      if (!x) throw new Bad('약속한 시간 10분 전부터 20분 뒤까지 들어갈 수 있습니다.');
+      const other = x.from_member === me.id ? x.to_member : x.from_member, l = await live(me);
+      if (l && (l.from_member === other || l.to_member === other)) return { ok: true };
+      if (l) throw new Bad('지금 하고 있는 이야기를 먼저 마쳐 주세요.');
+      if (x.request_id) throw new Bad('이미 쓴 약속입니다. 목록에서 다시 신청해 주세요.');
+      const [o] = await q(`select m.status, exists (select 1 from call_requests r left join calls c on c.request_id=r.id where (r.from_member=m.id or r.to_member=m.id) and ${LIVE}) busy from members m where m.id=$1`, [other]);
+      if (!o || o.status !== 'active') throw new Bad('상대가 이용을 그만두었습니다.');
+      if (o.busy) throw new Bad('상대가 아직 다른 분과 이야기하고 있습니다. 잠시 뒤에 다시 눌러 주세요.');
+      await q(`with n as (insert into call_requests (from_member,to_member,status,message,kind,expires_at,answered_at,entered_at) select b.from_member,b.to_member,'accepted',b.message,b.kind,now(),now(),now() from bookings b where b.id=$1 and b.request_id is null returning id)
+        update bookings set request_id=(select id from n) where id=$1 and request_id is null and exists (select 1 from n)`, [id]);
+      await notify([other], '약속한 분이 들어왔습니다. 시작하기를 눌러 주세요.', 'live');
+      return { ok: true };
+    },
+    async leave(b, me) {
+      if (b.sure !== true) throw new Bad('탈퇴를 한 번 더 확인해 주세요.');
+      if (me.is_admin && (await adminIds()).length < 2) throw new Bad('마지막 관리자는 탈퇴할 수 없습니다.');
+      await stop(me.id);
+      await q(`update members set status='left', is_admin=false, nickname='탈퇴'||substr(md5(id::text||random()::text),1,6), birth_year=birth_year/10*10, region='그 밖의 지역', marry_when=null, vals='{}', intro=null, days='{}', times='{}', time_etc=null,
+        want_min=null, want_max=null, smoke=null, drink=null, kids=null, home_region=null, notice=null where id=$1`, [me.id]);
+      for (const t of ['push_subs', 'verifications', 'photo_consents', 'sessions']) await q(`delete from ${t} where member_id=$1`, [me.id]);
+      return { ok: true };
     },
     async mode(b, me) {
       if (!['fast', 'wait', 'rest'].includes(b.mode)) throw new Bad('잘못된 요청입니다.');
@@ -326,6 +444,7 @@ function make({ q, appId, cert, buildToken }) {
       const [x] = await q(`insert into call_requests (from_member,to_member,message,expires_at,kind) values ($1,$2,$3,now()+make_interval(mins=>$4::int),$5)
         on conflict do nothing returning id`, [me.id, to, message, t.online ? (t.mode === 'fast' ? 1 : 3) : 10, kind]);
       if (!x) throw new Bad('이미 신청했습니다. 답을 기다려 주세요.');
+      await notify([to], '새 신청이 왔습니다. 지금 확인해 보세요.', 'ask');
       return { id: x.id };
     },
     // 신청한 사람이 받은 게이트번호를 넣는다. 다섯 번 틀리면 번호가 사라진다.
@@ -348,6 +467,8 @@ function make({ q, appId, cert, buildToken }) {
       }
       await q(`update call_requests set entered_at=now() where id=$1 and status='accepted'`, [id]);
       await q(`update call_requests set status='cancelled' where from_member=$1 and status='pending'`, [me.id]);
+      const [o] = await q('select to_member from call_requests where id=$1', [id]);
+      await notify([o.to_member], '상대가 들어왔습니다. 시작하기를 눌러 주세요.', 'live');
       return { ok: true };
     },
     // 연결된 것을 그만둔다. 통화 전이면 번호 취소, 통화가 있으면 끝내기.
@@ -390,8 +511,9 @@ function make({ q, appId, cert, buildToken }) {
         if (busy) throw new Bad('신청한 분이 지금 다른 분과 연결되어 있습니다.');
       }
       const [r] = await q(`update call_requests set status=$3, answered_at=now()
-        where id=$1 and to_member=$2 and status='pending' and expires_at>now() returning id`, [id, me.id, yes ? 'accepted' : 'declined']);
+        where id=$1 and to_member=$2 and status='pending' and expires_at>now() returning id, from_member`, [id, me.id, yes ? 'accepted' : 'declined']);
       if (!r) throw new Bad('신청이 취소되었거나 시간이 지났습니다.');
+      if (yes) await notify([r.from_member], '게이트번호가 도착했습니다. 10분 안에 넣어 주세요.', 'live');
       return { ok: true };
     },
     async start(b, me) {
@@ -491,6 +613,7 @@ function make({ q, appId, cert, buildToken }) {
       await q('insert into reports (call_id,reporter,target,reason) values ($1,$2,$3,$4)', [c.id, me.id, c.other, b.reason]);
       await q('insert into blocks (member_id,blocked_id) values ($1,$2) on conflict do nothing', [me.id, c.other]);
       await q(`update calls set ended_at=now(), end_reason='report' where id=$1 and ended_at is null`, [c.id]);
+      await notify((await adminIds()).filter(x => x !== me.id), '확인할 신고가 들어왔습니다.', 'report');
       return { ok: true };
     },
   };

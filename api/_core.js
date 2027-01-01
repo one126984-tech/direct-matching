@@ -1,5 +1,6 @@
 // 다이렉트 매칭 시험 통화 서버. q(sql, params)는 결과 행 배열을 돌려준다.
 const crypto = require('crypto');
+const { TICKETS, saleState } = require('./_prices');
 
 const REG = ['김포', '일산', '파주', '인천', '부천', '서울', '그 밖의 지역'];
 const WHEN = ['1년 안에', '2~3년 안에', '좋은 사람을 만나면'];
@@ -91,7 +92,44 @@ function make({ q, appId, cert, buildToken }) {
     return c;
   }
 
+  // 마음이 같았던 통화만 사진을 열 수 있다
+  async function matched(me, callId) {
+    const c = await mine(me, callId);
+    const [x] = await q(`select m.nickname, m.sex from reviews a join reviews b on b.call_id=a.call_id and b.member_id<>a.member_id and b.choice=a.choice
+      join members m on m.id=b.member_id where a.call_id=$1 and a.member_id=$2 and a.choice<>'stop' and m.status='active' and ${NOBLOCK('$2', 'm.id')}`, [c.id, me.id]);
+    if (!x) throw new Bad('두 분의 마음이 같았던 통화에서만 사진을 주고받을 수 있습니다.');
+    return { ...c, nick: x.nickname, sex: x.sex };
+  }
+  const H24 = 24 * 3600e3;
+  async function stages(me, c) {
+    const rows = await q('select member_id, stage, status, at from photo_consents where call_id=$1', [c.id]);
+    const one = (id, n) => rows.find(x => x.member_id === id && x.stage === n);
+    const out = [1, 2].map(n => {
+      const a = one(me.id, n), b = one(c.other, n), t = x => new Date(x.at).getTime(), yes = x => x && x.status === 'yes';
+      if (yes(a) && yes(b)) { const end = Math.max(t(a), t(b)) + H24; return end > Date.now() ? { stage: n, mine: 'yes', theirs: 'yes', open: true, until: new Date(end).toISOString() } : { stage: n, mine: 'none', theirs: 'none', open: false, old: true }; }
+      const live = x => (!x ? 'none' : x.status === 'yes' && Date.now() - t(x) > H24 ? 'none' : x.status);
+      const mine_ = live(a), th = live(b);
+      return { stage: n, mine: mine_, theirs: th === 'no' && mine_ !== 'yes' ? 'none' : th, open: false };
+    });
+    if (!out[0].open) { out[1].open = false; delete out[1].until; out[1].locked = true; }
+    return out;
+  }
+  const xml = t => String(t).replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);
+  // 시험용 풍경 그림. 실제 사진도 이 자리에서 승낙을 확인한 뒤에만 내보낸다.
+  const sample = (sex, n, viewer) => {
+    const [sky, far, near, sun] = sex === '여' ? ['#FFE3EE', '#CDB9FF', '#8F6BF0', '#FF9CC2'] : ['#E2F0FF', '#A9C7E8', '#3F6E9E', '#FFC76B'], k = n === 1 ? 1 : 2.4;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="${sky}"/><g transform="translate(${200 - 200 * k} ${230 - 230 * k}) scale(${k})"><circle cx="262" cy="150" r="30" fill="${sun}"/><path d="M0 250L90 170L160 225L240 150L330 230L400 190V400H0z" fill="${far}"/><path d="M0 300Q120 240 220 285T400 270V400H0z" fill="${near}"/><path d="M200 262v-34M200 240l-14 10M200 240l14 10" stroke="#2B1A63" stroke-width="4" stroke-linecap="round"/></g><g fill="#2B1A63" fill-opacity=".22" font-family="sans-serif" font-size="22" font-weight="700">${[0, 1, 2, 3].map(i => `<text x="${20 + (i % 2) * 150}" y="${70 + i * 95}" transform="rotate(-14 200 200)">${xml(viewer)}님이 보는 중</text>`).join('')}</g></svg>`;
+  };
+  const admin = me => { if (!me.is_admin) throw new Bad('관리자만 할 수 있습니다.', 403); };
+
   const open = {
+    // 로그인하지 않아도 볼 수 있는 가격표
+    async price(b, token) {
+      const me = await who(token);
+      const ck = me ? await q(`select kind from verifications where member_id=$1 and kind in ('본인','미혼')`, [me.id]) : [];
+      const sale = saleState(await q('select * from sales where active order by id'));
+      return { now: Date.now(), in: !!me, verified: ck.length === 2, tickets: TICKETS, sale };
+    },
     async join(b) {
       const code = str(b.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
       const nick = str(b.nick, 20), birth = Number(b.birth), intro = str(b.intro, 60), etc = str(b.timeEtc, 30);
@@ -122,16 +160,72 @@ function make({ q, appId, cert, buildToken }) {
   };
 
   const need = {
+    async photos(b, me) {
+      const c = await matched(me, b.callId);
+      return { nick: c.nick, stages: await stages(me, c) };
+    },
+    async photoSet(b, me) {
+      const c = await matched(me, b.callId), n = b.stage === 2 ? 2 : 1, s = await stages(me, c);
+      if (n === 2 && !s[0].open) throw new Bad('먼 발치 사진을 서로 본 뒤에 할 수 있습니다.');
+      if (s[n - 1].old) await q('delete from photo_consents where call_id=$1 and stage=$2', [c.id, n]);
+      await q(`insert into photo_consents (call_id,member_id,stage,status) values ($1,$2,$3,$4)
+        on conflict (call_id,member_id,stage) do update set status=excluded.status, at=now()`, [c.id, me.id, n, b.ok === true ? 'yes' : 'no']);
+      if (n === 1 && b.ok !== true) await q('delete from photo_consents where call_id=$1 and stage=2', [c.id]);
+      return { nick: c.nick, stages: await stages(me, c) };
+    },
+    async photo(b, me) {
+      const c = await matched(me, b.callId), n = b.stage === 2 ? 2 : 1, s = await stages(me, c);
+      if (!s[n - 1].open) throw new Bad('지금은 볼 수 없는 사진입니다.', 403);
+      return { svg: sample(c.sex, n, me.nickname) };
+    },
+    async sales(b, me) { admin(me); return { sales: await q('select * from sales order by start_min, id') }; },
+    async saleAdd(b, me) {
+      admin(me);
+      const name = str(b.name, 20), all = daysOf(b.days), W = DAY.slice(0, 5), E = DAY.slice(5);
+      const days = all[0] === '모두 가능' ? DAY : all[0] === '평일' ? W : all[0] === '주말' ? E : all;
+      const a = Number(b.start), z = Number(b.end), p = Number(b.price), mp = Number(b.memberPrice);
+      if (!name) throw new Bad('행사 이름을 적어 주세요.');
+      if (!days.length) throw new Bad('요일을 골라 주세요.');
+      if (![a, z].every(x => Number.isInteger(x) && x % 30 === 0) || a < 0 || z > 1440 || z <= a) throw new Bad('끝나는 시각을 시작 시각보다 늦게 골라 주세요.');
+      if (![p, mp].every(x => Number.isInteger(x) && x >= 100 && x <= 100000 && x % 100 === 0)) throw new Bad('가격은 100원 단위로 100원부터 100,000원까지 적어 주세요.');
+      if (mp > p) throw new Bad('확인 회원 가격이 일반 가격보다 비쌉니다.');
+      const same = await q('select 1 from sales where active and days && $1::text[] and start_min<$3::int and end_min>$2::int', [days, a, z]);
+      if (same.length) throw new Bad('같은 시간에 켜진 행사가 있습니다. 먼저 끄거나 시간을 바꿔 주세요.');
+      await q('insert into sales (name,days,start_min,end_min,price,member_price) values ($1,$2,$3,$4,$5,$6)', [name, days, a, z, p, mp]);
+      return need.sales(b, me);
+    },
+    async saleSet(b, me) {
+      admin(me);
+      const id = Number(b.id);
+      if (!Number.isInteger(id)) throw new Bad('잘못된 요청입니다.');
+      if (b.on === true) {
+        const same = await q('select 1 from sales s join sales o on o.id<>s.id and o.active and o.days && s.days and o.start_min<s.end_min and o.end_min>s.start_min where s.id=$1', [id]);
+        if (same.length) throw new Bad('같은 시간에 켜진 행사가 있습니다.');
+      }
+      await q('update sales set active=$2 where id=$1', [id, b.on === true]);
+      return need.sales(b, me);
+    },
     async state(b, me) {
+      // 즉시응답인데 신청을 놓치면 대기로 내린다
+      const [late] = me.mode !== 'fast' ? [] : await q(`update members m set mode='wait', mode_at=now() where m.id=$1 and m.mode='fast' and exists (
+        select 1 from call_requests r where r.to_member=m.id and r.created_at>m.mode_at and r.answered_at is null and r.status in ('pending','expired') and r.expires_at<=now()) returning 1`, [me.id]);
+      if (late) me.mode = 'wait';
       const l = await live(me);
       const inbox = await q(`select r.id req, r.message, m.*, ${CHECKS} from call_requests r join members m on m.id=r.from_member
         where r.to_member=$1 and r.status='pending' and r.expires_at>now() and m.status='active' and ${NOBLOCK('$1', 'm.id')}
         order by r.created_at limit ${MAX_IN}`, [me.id]);
       const outs = await q(`select r.id, r.to_member "to", m.nickname nick, case when r.status='pending' and r.expires_at<=now() then 'expired' else r.status end status
         from call_requests r join members m on m.id=r.to_member where r.from_member=$1 and r.created_at > now() - interval '30 minutes' order by r.created_at desc limit 10`, [me.id]);
+      const talks = await q(`select distinct on (m.id) c.id "callId", m.nickname nick, m.sex,
+          exists (select 1 from photo_consents p where p.call_id=c.id and p.member_id=m.id and p.status='yes' and p.at>now()-interval '24 hours'
+            and not exists (select 1 from photo_consents y where y.call_id=c.id and y.member_id=$1 and y.stage=p.stage)) asked
+        from reviews a join reviews b on b.call_id=a.call_id and b.member_id<>a.member_id and b.choice=a.choice
+        join calls c on c.id=a.call_id join members m on m.id=b.member_id
+        where a.member_id=$1 and a.choice<>'stop' and m.status='active' and c.created_at>now()-interval '30 days' and ${NOBLOCK('$1', 'm.id')}
+        order by m.id, c.created_at desc limit 20`, [me.id]);
       const [mc] = await q(`select ${CHECKS} from members m where m.id=$1`, [me.id]);
       return {
-        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs,
+        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks,
         inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message })),
         live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at } : null,
       };
@@ -139,16 +233,18 @@ function make({ q, appId, cert, buildToken }) {
     async list(b, me) {
       const [lo, hi] = range(b.ageMin, b.ageMax);
       const rows = await q(`select m.*, ${CHECKS}, coalesce(${ONLINE}, false) online, coalesce(m.wait_until > now(), false) waiting,
+          exists (select 1 from call_requests r left join calls c on c.request_id=r.id where (r.from_member=m.id or r.to_member=m.id) and ${LIVE}) busy,
           (select count(*) from call_requests r where r.to_member=m.id and r.status='pending' and r.expires_at>now()) >= ${MAX_IN} full_in,
           coalesce(${YEAR} - $3::int between m.want_min and m.want_max, true) fit
         from members m where m.id<>$1 and m.sex<>$2 and m.status='active' and ${NOBLOCK('$1', 'm.id')}
           and ($4::int is null or ${YEAR} - m.birth_year between $4::int and $5::int)
         order by online desc, waiting desc, m.last_seen_at desc nulls last limit 200`, [me.id, me.sex, me.birth_year, lo, hi]);
-      return { list: rows.map(m => ({ ...card(m), at: m.online ? 'now' : m.waiting ? 'wait' : 'later', full: m.full_in, fit: m.fit })) };
+      return { list: rows.map(m => ({ ...card(m), at: m.busy ? 'busy' : m.online ? (m.mode === 'rest' ? 'rest' : m.mode === 'fast' ? 'fast' : 'now') : m.waiting ? 'wait' : 'later', full: m.full_in, fit: m.fit })) };
     },
-    async wait(b, me) {
-      const min = [30, 60, 120].includes(b.min) ? b.min : 0;
-      await q(`update members set wait_until=case when $2::int>0 then now()+make_interval(mins=>$2::int) end where id=$1`, [me.id, min]);
+    async mode(b, me) {
+      if (!['fast', 'wait', 'rest'].includes(b.mode)) throw new Bad('잘못된 요청입니다.');
+      const min = b.mode === 'wait' && [30, 60, 120].includes(b.min) ? b.min : 0;
+      await q(`update members set mode=$3, mode_at=now(), wait_until=case when $2::int>0 then now()+make_interval(mins=>$2::int) end where id=$1`, [me.id, min, b.mode]);
       return { ok: true };
     },
     async request(b, me) {
@@ -156,9 +252,10 @@ function make({ q, appId, cert, buildToken }) {
       if (!message) throw new Bad('신청 글을 적어 주세요.');
       if (contact(message)) throw new Bad('신청 글에 연락처나 링크는 적을 수 없습니다.');
       if (await live(me)) throw new Bad('이미 연결된 분이 있습니다.');
-      const [t] = await q(`select coalesce(${ONLINE}, false) online, coalesce(${YEAR} - $4::int between m.want_min and m.want_max, true) fit from members m where m.id=$1 and m.sex<>$3 and m.status='active'
+      const [t] = await q(`select m.mode, coalesce(${ONLINE}, false) online, coalesce(${YEAR} - $4::int between m.want_min and m.want_max, true) fit from members m where m.id=$1 and m.sex<>$3 and m.status='active'
         and (${ONLINE} or m.wait_until>now()) and ${NOBLOCK('$2', 'm.id')}`, [to, me.id, me.sex, me.birth_year]);
       if (!t) throw new Bad('상대가 방금 나갔습니다. 다른 분을 골라 주세요.');
+      if (t.mode === 'rest') throw new Bad('지금 휴식 중인 분입니다.');
       if (!t.fit) throw new Bad('이야기하고 싶은 나이가 다른 분입니다.');
       const [busy] = await q(`select 1 from call_requests r left join calls c on c.request_id=r.id where (r.from_member=$1 or r.to_member=$1) and ${LIVE}`, [to]);
       if (busy) throw new Bad('상대가 다른 분과 이야기하고 있습니다. 조금 뒤에 신청해 주세요.');
@@ -173,7 +270,7 @@ function make({ q, appId, cert, buildToken }) {
       if (n.day_n >= DAY_MAX) throw new Bad('오늘 보낼 수 있는 신청을 모두 보냈습니다.');
       if (n.in_n >= MAX_IN) throw new Bad('신청이 많이 몰린 분입니다. 조금 뒤에 신청해 주세요.');
       const [x] = await q(`insert into call_requests (from_member,to_member,message,expires_at) values ($1,$2,$3,now()+make_interval(mins=>$4::int))
-        on conflict do nothing returning id`, [me.id, to, message, t.online ? 3 : 10]);
+        on conflict do nothing returning id`, [me.id, to, message, t.online ? (t.mode === 'fast' ? 1 : 3) : 10]);
       if (!x) throw new Bad('이미 신청했습니다. 답을 기다려 주세요.');
       return { id: x.id };
     },
@@ -301,7 +398,7 @@ function make({ q, appId, cert, buildToken }) {
 
   return async function run(body, token) {
     const a = body && typeof body.action === 'string' ? body.action : '';
-    if (Object.hasOwn(open, a)) return open[a](body);
+    if (Object.hasOwn(open, a)) return open[a](body, token);
     if (!Object.hasOwn(need, a)) throw new Bad('잘못된 요청입니다.');
     const me = await who(token);
     if (!me) throw new Bad('다시 들어와 주세요.', 401);

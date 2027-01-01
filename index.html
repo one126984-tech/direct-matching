@@ -120,19 +120,19 @@ a:focus-visible{outline:3px solid #5B2FD6;outline-offset:3px}
 <h2 id="price-t" style="margin: 0; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.3; font-weight: 800; letter-spacing: -0.04em">쓰는 만큼만 고르세요</h2>
 <p style="margin: 10px 0 0; font-size: 17px">자동으로 다시 결제되지 않습니다.</p>
 <div style="margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start">
-<div style="background: #2B1A63; color: #FFFFFF; border-radius: 24px; padding: 24px">
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="font-size: 20px; font-weight: 800">시간 쿠폰</span><span style="background: #FF9CC2; color: #2B1A63; border-radius: 14px; padding: 2px 12px; font-size: 15px; font-weight: 800">60% 할인</span></div>
-<div style="margin-top: 14px; display: flex; align-items: baseline; gap: 12px"><span style="font-size: 46px; line-height: 1.1; font-weight: 900; letter-spacing: -0.04em">2,000<span style="font-size: 22px; font-weight: 700; margin-left: 3px">원</span></span><s style="font-size: 18px; color: #CDB9FF">5,000원</s></div>
-<div style="margin-top: 12px; padding-top: 14px; border-top: 1px dashed #8F7CC9; font-weight: 700">2시간권, 화·목 저녁 8시~10시<span style="display: block; font-weight: 500; color: #DCD2F7">모두가 함께 들어오는 시간입니다</span></div>
-<a href="pay.html?t=coupon" style="margin-top: 18px; min-height: 52px; border-radius: 26px; background: #FF9CC2; color: #2B1A63; text-decoration: none; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center">쿠폰 사기</a>
+<div id="sale" aria-live="polite" style="background: #2B1A63; color: #FFFFFF; border-radius: 24px; padding: 24px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span data-s="name" style="font-size: 20px; font-weight: 800">번개세일</span><span data-s="badge" style="background: #FF9CC2; color: #2B1A63; border-radius: 14px; padding: 2px 12px; font-size: 15px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums">1시간권</span></div>
+<div style="margin-top: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px"><span data-s="member" style="font-size: 44px; line-height: 1.15; font-weight: 900; letter-spacing: -0.04em">정한 시간에만</span><span data-s="price" style="font-size: 17px; color: #DCD2F7"></span></div>
+<div data-s="when" style="margin-top: 12px; padding-top: 14px; border-top: 1px dashed #8F7CC9; font-weight: 700">열리는 시간은 이용권 화면에서 확인하세요</div>
+<a data-s="go" href="pay.html?t=sale" style="margin-top: 18px; min-height: 52px; border-radius: 26px; background: #FF9CC2; color: #2B1A63; text-decoration: none; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center">이용권 보기</a>
 </div>
 <div style="background: #FFFFFF; border-radius: 24px; padding: 6px 22px">
-<a href="pay.html?t=2h" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #2B1A63; text-decoration: none; border-bottom: 1px solid #CBBDEB"><span style="font-size: 19px; font-weight: 800; line-height: 1.5">2시간권<span style="display: block; font-size: 15px; font-weight: 500; color: #574A80">가볍게 한두 분</span></span><span style="font-size: 24px; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap">5,000원</span></a>
-<a href="pay.html?t=day" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #2B1A63; text-decoration: none; border-bottom: 1px solid #CBBDEB"><span style="font-size: 19px; font-weight: 800; line-height: 1.5">하루권<span style="display: block; font-size: 15px; font-weight: 500; color: #574A80">시작부터 24시간</span></span><span style="font-size: 24px; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap">10,000원</span></a>
-<a href="pay.html?t=month" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #2B1A63; text-decoration: none;"><span style="font-size: 19px; font-weight: 800; line-height: 1.5">한 달권<span style="display: block; font-size: 15px; font-weight: 500; color: #574A80">30일 동안 매일</span></span><span style="font-size: 24px; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap">100,000원</span></a>
+<a href="pay.html?t=2h" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #2B1A63; text-decoration: none; border-bottom: 1px solid #CBBDEB"><span style="font-size: 19px; font-weight: 800; line-height: 1.5">2시간권<span style="display: block; font-size: 15px; font-weight: 500; color: #574A80">시작한 때부터 2시간</span></span><span style="text-align: right; font-size: 24px; line-height: 1.35; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap">5,000원<span style="display: block; font-size: 15px; font-weight: 500; letter-spacing: 0; color: #574A80">일반 7,000원</span></span></a>
+<a href="pay.html?t=day" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #2B1A63; text-decoration: none; border-bottom: 1px solid #CBBDEB"><span style="font-size: 19px; font-weight: 800; line-height: 1.5">하루권<span style="display: block; font-size: 15px; font-weight: 500; color: #574A80">시작한 때부터 24시간</span></span><span style="text-align: right; font-size: 24px; line-height: 1.35; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap">10,000원<span style="display: block; font-size: 15px; font-weight: 500; letter-spacing: 0; color: #574A80">일반 15,000원</span></span></a>
+<a href="pay.html?t=month" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #2B1A63; text-decoration: none;"><span style="font-size: 19px; font-weight: 800; line-height: 1.5">한 달권<span style="display: block; font-size: 15px; font-weight: 500; color: #574A80">30일 동안 매일</span></span><span style="text-align: right; font-size: 24px; line-height: 1.35; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap">100,000원<span style="display: block; font-size: 15px; font-weight: 500; letter-spacing: 0; color: #574A80">확인 회원만</span></span></a>
 </div>
 </div>
-<p style="margin: 18px 0 0; font-size: 15px">가격은 예정이며 쿠폰 가격은 예시입니다. 2시간권과 하루권은 통화가 한 번도 이루어지지 않으면 전액 돌려 드립니다. 소개팅과 소모임 비용은 따로 안내합니다.</p>
+<p style="margin: 18px 0 0; font-size: 15px">큰 글씨는 <b>확인 회원</b> 가격입니다. 본인과 미혼을 확인하면 받을 수 있습니다. 가격은 모두 예정이며, 통화가 한 번도 이루어지지 않으면 전액 돌려 드립니다(한 달권 제외). 소개팅과 소모임 비용은 따로 안내합니다.</p>
 </div>
 </section>
 
@@ -152,6 +152,19 @@ a:focus-visible{outline:3px solid #5B2FD6;outline-offset:3px}
 </div>
 </footer>
 </div>
+<script>
+(async()=>{const box=document.getElementById('sale');if(!box)return;let p;
+try{const r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"price"}'});if(!r.ok)return;p=await r.json()}catch{return}
+const $=k=>box.querySelector(`[data-s=${k}]`),skew=p.now-Date.now(),won=n=>n.toLocaleString('ko-KR')+'원';
+const D=t=>new Date(t+9*36e5),hm=t=>{const d=D(t),h=d.getUTCHours(),m=d.getUTCMinutes();return (h===0?'밤 12시':h<6?'새벽 '+h+'시':h<12?'오전 '+h+'시':h===12?'낮 12시':(h<19?'오후 ':h<21?'저녁 ':'밤 ')+(h-12)+'시')+(m?' '+m+'분':'')};
+const day=(t,n)=>{const k=x=>Math.floor((x+9*36e5)/864e5),g=k(t)-k(n);return g===0?'오늘':g===1?'내일':'일월화수목금토'[D(t).getUTCDay()]+'요일'};
+const tick=()=>{const n=Date.now()+skew;let s=p.sale.live,on=!!s&&n<s.to;if(!on){s=p.sale.next;if(s&&n>=s.from)return location.reload()}
+ if(!s){box.hidden=true;box.style.display='none';return clearInterval(iv)}
+ $('name').textContent=on?s.name+' 중':s.name;$('member').textContent=won(s.price[1]);$('price').textContent='일반 '+won(s.price[0]);
+ if(on){const x=Math.ceil((s.to-n)/1e3);$('badge').textContent=x>=3600?Math.floor(x/3600)+'시간 '+Math.floor(x%3600/60)+'분 남음':String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+' 남음';$('when').textContent='1시간권, '+hm(s.to)+'까지만 팝니다';$('go').textContent='지금 이용권 사기'}
+ else{$('badge').textContent='1시간권';$('when').textContent=day(s.from,n)+' '+hm(s.from)+'에 시작해 '+hm(s.to)+'에 끝납니다'}};
+const iv=setInterval(tick,1000);tick()})();
+</script>
 <script src="/install.js?v=2"></script>
 </body>
 </html>

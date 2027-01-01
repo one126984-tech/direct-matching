@@ -105,6 +105,7 @@ section.who .btn,div.who .btn{margin-top:12px}.pic{margin-top:14px;border-radius
 .tmr{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}.log{height:min(52vh,460px);overflow-y:auto;background:#fff;border-radius:22px;padding:16px;margin-top:8px;display:flex;flex-direction:column;gap:8px}.log>:first-child{margin-top:auto}
 .msgb{align-self:flex-start;max-width:82%;background:var(--lilac);border-radius:18px 18px 18px 4px;padding:10px 15px;white-space:pre-wrap;line-height:1.5}.msgb.me{align-self:flex-end;background:var(--violet);color:#fff;border-radius:18px 18px 4px 18px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.say{display:flex;gap:8px;margin-top:10px}.say input{flex:1;min-width:0}.say .btn{min-height:54px}
+.tk{display:block;position:relative}.tk input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.tk>span{display:block;border:2px solid var(--line);border-radius:18px;background:#fff;padding:13px 17px}.tk b{font-weight:800}.tk small{display:block;font-size:15px;font-weight:500;color:var(--soft)}.tk input:checked+span{border-color:var(--violet);background:var(--lilac)}.tk input:focus-visible+span{outline:3px solid var(--violet);outline-offset:3px}.three.col{grid-template-columns:1fr}
 button.who{display:block;width:100%;border:0;text-align:left}
 .who span{display:block}.who .top{display:flex}.who .name{display:block}.who .say{margin:6px 0 0;font-size:17px}.who .tags{margin:10px 0 0}
 dialog .top{display:flex;gap:14px;align-items:center}dialog .top svg{width:64px;height:64px;flex:none}
@@ -159,7 +160,7 @@ const TOPIC={
 '미래':['5년 뒤에는 어떻게 살고 있을까요?','일을 언제까지 하고 싶으세요?','같이 배워 보고 싶은 것이 있으세요?','나이 들어서 꼭 해 보고 싶은 일은요?']};
 const RATE=['대화가 편안했어요','예의를 지켰어요','제 이야기를 잘 들어 주었어요','결혼을 진지하게 생각하고 있어요','소개 글과 실제 이야기가 같았어요'], LV=['그래요','보통','아니에요'];
 const WHY=['돈이나 투자를 권했어요','성적인 말이나 욕을 했어요','연락처를 억지로 물었어요','미혼이 아닌 것 같아요','그 밖의 이유'];
-const S={view:'',me:null,list:[],inbox:[],outs:[],talks:[],sales:[],ph:null,live:null,f:null,theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
+const S={view:'',me:null,list:[],inbox:[],outs:[],talks:[],sales:[],rep:null,r1:null,ph:null,live:null,f:null,theme:'일상',done:[],choice:'',msg:'',other:'',callId:'',mutual:null};
 let C=null, poll=0, busy=false, lastSig='';
 
 async function api(action,data={}){
@@ -198,6 +199,8 @@ const slot=p=>{const d=dayText(p.days),t=timeText(p.times);return[d==='모두 �
 const STATE={fast:['즉시응답','1분 안에 답합니다'],now:['대기 중','3분 안에 답합니다'],wait:['잠깐 자리 비움','10분 안에 답합니다'],busy:['이야기 중','끝나면 신청할 수 있습니다'],rest:['휴식','지금은 신청을 받지 않습니다'],later:['접속 안 함','들어오면 신청할 수 있습니다']};
 const RANK=Object.keys(STATE), OPEN=['fast','now','wait'];
 const st=(p,long)=>`<span class="st ${p.at}"><i></i>${STATE[p.at][0]}${long?`<small>${STATE[p.at][1]}</small>`:''}</span>`;
+const RES={dismiss:'문제 없음',warn:'경고함',suspend:'이용 멈춤'};
+const when=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+clock(t)};
 const won=n=>n.toLocaleString('ko-KR')+'원';
 const clock=t=>{const d=new Date(t),h=d.getHours();return (h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(d.getMinutes()?' '+d.getMinutes()+'분':'')};
 const bio=p=>`<div class="chk">${badge(p)}</div><dl class="bio"><div><dt>나이와 지역</dt><dd>${esc(p.age)}, ${esc(p.region)}</dd></div>${[['결혼 시기',p.when],['중요한 것',p.vals.join(', ')],['한 줄 소개',p.intro],['담배',p.smoke],['술',p.drink],['아이 계획',p.kids],['살고 싶은 곳',p.home],['가능한 때',slot(p)]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
@@ -241,7 +244,7 @@ const top=v?`<div class="inv" style="text-align:center">`+(v.endsAt?`<b>${esc(v.
 :S.inbox.map(x=>`<div class="inv"><div class="name">${esc(x.nick)}님이 ${x.kind==='chat'?'채팅':'통화'}${x.kind==='chat'?'을':'를'} 신청했습니다</div><p class="msg">${esc(x.message||'')}</p>${bio(x)}<button class="btn" data-yes="${x.req}" data-k="${x.kind}">게이트번호 주기</button><div class="two"><button class="btn line" data-no="${x.req}">다음에요</button><button class="btn line" data-block="${x.req}" style="color:var(--red)">차단</button></div></div>`).join('')
 +S.outs.filter(o=>o.status==='pending').map(o=>`<div class="inv"><div class="row" style="padding:0;border:0"><div><b>${esc(o.nick)}님의 답을 기다리는 중</b><small>번호가 오면 여기에 나타납니다</small></div><button class="btn small line" data-cancel="${o.id}">취소</button></div></div>`).join('');
 const sel=(k,t,list)=>`<select class="f" data-f="${k}" aria-label="${t}"><option value="">${t}</option>${list.map(x=>`<option ${F[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
-return head(2)+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1><p class="err" role="alert">${esc(S.msg)}</p><div aria-live="polite">${top}</div>
+return head(2)+`<h1 tabindex="-1">누구와 이야기해<br>볼까요?</h1><p class="err" role="alert">${esc(S.msg)}</p>${m.notice?`<div class="note"><b>꼭 읽어 주세요</b>${esc(m.notice)}<button class="btn" data-act="noticeOk">확인했습니다</button></div>`:''}<div aria-live="polite">${top}</div>
 <div class="wait"><b>내 상태</b><div class="three" role="group" aria-label="내 상태" style="margin-top:10px">${[['fast','즉시응답'],['wait','대기'],['rest','휴식']].map(([k,t])=>`<button class="btn small line md" data-mode="${k}" aria-pressed="${m.mode===k}">${t}</button>`).join('')}</div>
 <p class="hint">${m.mode==='fast'?'1분 안에 답하는 분으로 맨 위에 보입니다. 신청을 놓치면 대기로 바뀝니다.':m.mode==='rest'?'목록에 휴식으로 보이고 신청을 받지 않습니다.':'화면을 열어 둔 동안 신청을 받습니다.'}</p>
 ${m.mode!=='wait'?'':m.waitUntil?`<div class="row" style="padding:10px 0 0;border:0"><div><b>${clock(m.waitUntil)}까지 화면을 닫아도 대기</b><small>아직 알림은 가지 않으니 가끔 열어 보세요.</small></div><button class="btn small line" data-wait="0">끄기</button></div>`:`<p class="hint" style="margin:12px 0 8px;font-weight:700">화면을 닫아도 대기하기</p><div class="three">${[[30,'30분'],[60,'1시간'],[120,'2시간']].map(([n,t])=>`<button class="btn small line" data-wait="${n}">${t}</button>`).join('')}</div>`}</div>
@@ -253,7 +256,7 @@ ${any?'<button class="btn line" data-act="clear">조건 모두 지우기</button
 ${sect(OPEN,'지금 이야기할 수 있는 분',!any?'아직 들어온 분이 없습니다. 들어오면 바로 나타납니다.':'조건에 맞는 분이 없습니다. 조건을 넓혀 보세요.')}${sect(['busy','rest'],'잠시 뒤에 가능한 분')}${sect(['later'],'지금 없는 분')}
 ${S.talks.length?`<h2>마음이 같았던 분</h2>${S.talks.map(x=>`<div class="row"><div><b>${esc(x.nick)}</b><small>${x.asked?'사진을 서로 보여 주자고 합니다':'사진을 서로 보여 줄 수 있습니다'}</small></div><button class="btn small ${x.asked?'':'line'}" data-talk="${x.callId}">사진</button></div>`).join('')}`:''}
 <h2>내 정보</h2><div class="row" style="padding-top:0"><div><b>${esc(m.nick)}</b><small>${esc(slot(m)||'통화할 수 있는 시간을 정하지 않았습니다')}</small></div><button class="btn small line" data-act="edit">고치기</button></div>
-<div class="row"><div><b>신원 확인</b><small>${had(m).length?had(m).join(', ')+' 확인됨'+(Object.values(m.checks).includes('test')?' (시험용)':''):'아직 확인된 것이 없습니다'}</small></div><button class="btn small line" data-act="papers">보기</button></div>${m.admin?'<div class="row"><div><b>번개세일 관리</b><small>관리자에게만 보입니다</small></div><button class="btn small line" data-act="admin">열기</button></div>':''}`},
+<div class="row"><div><b>신원 확인</b><small>${had(m).length?had(m).join(', ')+' 확인됨'+(Object.values(m.checks).includes('test')?' (시험용)':''):'아직 확인된 것이 없습니다'}</small></div><button class="btn small line" data-act="papers">보기</button></div>${m.admin?`<div class="row"><div><b>신고 관리</b><small>${m.todo?'확인할 신고 '+m.todo+'건':'확인할 신고가 없습니다'}</small></div><button class="btn small ${m.todo?'':'line'}" data-act="reports">열기</button></div>`:''}${m.admin?'<div class="row"><div><b>번개세일 관리</b><small>관리자에게만 보입니다</small></div><button class="btn small line" data-act="admin">열기</button></div>':''}`},
 
 photo:()=>{const P=S.ph;return head(4)+`<h1 tabindex="-1">${esc(P.nick)}님과<br>사진 나누기</h1><p class="lead">두 분이 모두 승낙해야 서로의 사진이 열립니다. 24시간이 지나면 저절로 닫히고, 언제든 닫을 수 있습니다.</p><p class="err" role="alert"></p>
 ${P.stages.map(x=>{const n=x.stage,t=n===1?'먼 발치 사진':'잘 보이는 사진';
@@ -274,6 +277,24 @@ ${S.sales.map(x=>`<div class="who ${x.active?'':'off'}"><b class="name">${esc(x.
 <fieldset><legend>시간</legend><div class="span" style="margin-top:0"><select class="f" id="s1" aria-label="시작 시각">${tm(0,1410,1320)}</select><span>부터</span><select class="f" id="s2" aria-label="끝나는 시각">${tm(30,1440,1380)}</select><span>까지</span></div></fieldset>
 <div class="two"><div><label class="f" for="p2">확인 회원 가격</label><input type="text" inputmode="numeric" id="p2" value="1000"></div><div><label class="f" for="p1">일반 가격</label><input type="text" inputmode="numeric" id="p1" value="2000"></div></div>
 <button class="btn" data-act="saleAdd" style="margin-top:20px">행사 만들기</button><button class="btn line" data-act="home">목록으로 돌아가기</button>`},
+
+reports:()=>{const R=S.rep,open=R.list.filter(x=>x.status==='open'),done=R.list.filter(x=>x.status!=='open');
+const row=x=>`<button class="who ${x.status==='open'?'':'off'}" data-rep="${x.id}"><span class="st ${x.status==='open'?'busy':''}"><i></i>${x.status==='open'?'확인 필요':RES[x.result]||'처리됨'}</span><b class="name">${esc(x.reason)}</b><span class="meta">${esc(x.from)}님이 ${esc(x.to)}님을 신고, ${when(x.created_at)}</span><span class="tags">${x.kind==='chat'?'채팅':'통화'}, ${esc(x.to)}님을 신고한 사람 ${x.people}명${x.confirmed?', 확인된 신고 '+x.confirmed+'건':''}${x.toStatus==='suspended'?', 이용 멈춤 중':''}</span></button>`;
+return head(2)+`<h1 tabindex="-1">신고 관리</h1><p class="err" role="alert">${esc(S.msg)}</p>
+<h2>확인할 신고 <span class="meta">${open.length}건</span></h2>${open.map(row).join('')||'<p class="lead" style="margin:0">확인할 신고가 없습니다.</p>'}
+${R.stopped.length?`<h2>이용을 멈춘 회원</h2>${R.stopped.map(x=>`<div class="row"><b>${esc(x.nick)}</b><button class="btn small line" data-on-member="${x.id}">풀기</button></div>`).join('')}`:''}
+${done.length?'<h2>처리한 신고</h2>'+done.map(row).join(''):''}<button class="btn line" data-act="home" style="margin-top:24px">목록으로 돌아가기</button>`},
+
+rep1:()=>{const x=S.r1,d=x.secs>0?(x.secs>=60?Math.floor(x.secs/60)+'분 ':'')+x.secs%60+'초':'연결 안 됨';
+return head(2)+`<h1 tabindex="-1">${esc(x.reason)}</h1><p class="lead">${esc(x.from)}님이 ${esc(x.to)}님을 신고했습니다. ${when(x.created_at)}</p>
+<dl class="bio"><div><dt>신고된 분</dt><dd>${esc(x.to)}, ${esc(x.age)}, ${esc(x.region)}${x.toStatus==='suspended'?' (이용 멈춤 중)':''}</dd></div>${x.intro?`<div><dt>한 줄 소개</dt><dd>${esc(x.intro)}</dd></div>`:''}<div><dt>받은 신고</dt><dd>${x.people}명에게서, 확인된 신고 ${x.confirmed}건</dd></div><div><dt>대화</dt><dd>${x.kind==='chat'?'채팅':'통화'}, ${d}</dd></div></dl>
+<h2>채팅 내용</h2>${x.talk.length?`<p class="hint" style="margin:0 0 8px">왼쪽이 신고된 ${esc(x.to)}님입니다. 이 대화를 연 기록이 남습니다.</p><div class="log" style="height:auto;max-height:420px">${x.talk.map(m=>`<div class="msgb ${m.by==='to'?'':'me'}"><span class="vh">${esc(m.by==='to'?x.to:x.from)}: </span>${esc(m.body)}</div>`).join('')}</div>`:'<p class="lead" style="margin:0">남은 글이 없습니다. 통화는 녹음하지 않아 내용을 확인할 수 없습니다. 같은 분이 여러 사람에게 신고받았는지 함께 보세요.</p>'}
+${x.status!=='open'?`<div class="note"><b>${RES[x.result]||'처리됨'}</b>${esc(x.handler||'')}님이 ${when(x.handled_at)}에 처리했습니다.${x.note?'<br>메모: '+esc(x.note):''}</div>`
+:x.self?'<div class="note"><b>나에 대한 신고입니다</b>다른 관리자가 처리해야 합니다.</div>'
+:`<h2>처리하기</h2><div class="three col" role="radiogroup" aria-label="처리 방법">${[['dismiss','문제 없음','신고만 닫습니다'],['warn','경고','신고된 분에게 경고 문구를 보여 줍니다'],['suspend','이용 멈춤','바로 내보내고 다시 들어오지 못하게 합니다']].map(([k,t,h])=>`<label class="tk"><input type="radio" name="rs" value="${k}"><span><b>${t}<small>${h}</small></b></span></label>`).join('')}</div>
+<label class="check" id="ubx" hidden><input type="checkbox" id="ub"><span>두 분이 목록에서 다시 서로 보이게 합니다.</span></label>
+<label class="f" for="nt">처리 메모 (선택, 관리자만 봄)</label><textarea id="nt" maxlength="200"></textarea><p class="err" role="alert"></p><button class="btn" data-act="repDone">처리 마치기</button>`}
+<button class="btn line" data-act="reports">신고 목록으로</button>`},
 
 papers:()=>head(2)+`<h1 tabindex="-1">신원 확인</h1><p class="lead">확인된 항목은 소개에 ✔로 보이고, 상대가 찾기에서 고를 수 있습니다. 서류는 상대에게 보이지 않습니다.</p>
 <div class="note"><b>주민등록번호 뒷자리는 가린 채 보내 주세요</b>발급할 때 뒷자리 비공개를 고를 수 있으면 비공개로 받으시고, 그렇지 않으면 종이나 스티커로 가린 뒤 찍어 주세요. 뒷자리가 보이는 서류는 받지 않고 바로 지웁니다.</div>
@@ -336,6 +357,7 @@ async function refresh(first){
   if(first||sig!==lastSig){lastSig=sig;if(first)show('home');else{const y=scrollY,g=$('#gate'),val=g&&g.value,foc=g&&document.activeElement===g;paint();const n=$('#gate');if(n&&val)n.value=val;if(n&&foc)n.focus({preventScroll:true});scrollTo(0,y)}}
  }catch(e){
   if(e.status===401){show('join');return}
+  if(e.status===403&&(first||S.view==='home')){clearInterval(poll);S.view='stop';$('#app').innerHTML=head(1)+`<h1>이용이 멈추었습니다</h1><p class="lead">${esc(e.message)}</p>`;return}
   if(first){$('#app').innerHTML=head(1)+`<h1>연결하지 못했습니다</h1><p class="lead">${esc(e.message)}</p><button class="btn" data-act="home">다시 시도하기</button>`;return}
   err(e.message);
  }
@@ -423,6 +445,9 @@ const A={
   await api('join',d);await home()},
  home(){return home()},
  edit(){show('edit')},papers(){show('papers')},
+ async reports(){S.msg='';S.rep=await api('reports');show('reports')},
+ async repDone(){const x=$('[name=rs]:checked');if(!x)throw Error('처리 방법을 골라 주세요.');S.rep=await api('reportDone',{id:S.r1.id,result:x.value,note:$('#nt').value,unblock:$('#ub').checked});S.msg='신고를 처리했습니다.';show('reports')},
+ async noticeOk(){await api('noticeOk');await refresh()},
  async admin(){S.msg='';S.sales=(await api('sales')).sales;show('admin')},
  async saleAdd(){const d=whenDays();S.sales=(await api('saleAdd',{name:$('#sn').value,days:d,start:+$('#s1').value,end:+$('#s2').value,price:+$('#p1').value.replace(/\D/g,''),memberPrice:+$('#p2').value.replace(/\D/g,'')})).sales;S.msg='행사를 만들었습니다.';show('admin')},
  clear(){S.f=F0();keep();lastSig='';paint();return refresh()},
@@ -452,6 +477,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  try{
   if(d.act)await A[d.act](b);
   else if(d.ask){const ch=$('[name=kd]:checked').value==='채팅';if(ch&&!S.me.chatOk){if(!$('#ck').checked)throw Error('채팅 내용을 보관하는 데 동의해 주세요.');await api('chatOk');S.me.chatOk=true}await api('request',{to:d.ask,message:$('#msg').value,kind:ch?'chat':'call'});$('#who').close();S.msg='';await refresh();scrollTo(0,0)}
+  else if(d.rep){S.r1=await api('reportGet',{id:d.rep});show('rep1')}
+  else if(d.onMember){S.rep=await api('memberOn',{id:d.onMember});S.msg='이용을 다시 열었습니다.';show('reports')}
   else if(d.talk){await openPhoto(d.talk)}
   else if(d.photo){showPhoto(await api('photoSet',{callId:S.phId,stage:+d.photo,ok:d.ok==='1'}))}
   else if(d.sale){S.sales=(await api('saleSet',{id:+d.sale,on:d.on==='1'})).sales;S.msg='';show('admin',false)}
@@ -471,6 +498,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('submit',async e=>{if(e.target.id!=='sf')return;e.preventDefault();const i=$('#sb'),my=H,t=i.value.trim();if(!t||!my||my.sending)return;my.sending=true;
  try{const r=await api('say',{callId:S.callId,body:t,after:my.last});if(i.value.trim()===t)i.value='';err('');take(my,r)}catch(x){if(!my.done)err(x.message)}finally{my.sending=false}});
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.name==='rs'){err('');$('#ubx').hidden=t.value!=='dismiss';return}
  if(t.name==='kd'){const c=t.value==='채팅';$('#kc').hidden=!c;$('#kh').textContent=c?'20분 동안 글로 이야기합니다. 서로 원하면 통화로 바꿀 수 있습니다.':'20분 동안 목소리로 이야기합니다.';return}
  const redo=()=>{keep();t.blur();const y=scrollY;paint();scrollTo(0,y)};
  if(t.dataset.f){S.f[t.dataset.f]=t.value;redo()}

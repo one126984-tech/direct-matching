@@ -120,6 +120,12 @@ function make({ q, appId, cert, buildToken }) {
     const [sky, far, near, sun] = sex === '여' ? ['#FFE3EE', '#CDB9FF', '#8F6BF0', '#FF9CC2'] : ['#E2F0FF', '#A9C7E8', '#3F6E9E', '#FFC76B'], k = n === 1 ? 1 : 2.4;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="${sky}"/><g transform="translate(${200 - 200 * k} ${230 - 230 * k}) scale(${k})"><circle cx="262" cy="150" r="30" fill="${sun}"/><path d="M0 250L90 170L160 225L240 150L330 230L400 190V400H0z" fill="${far}"/><path d="M0 300Q120 240 220 285T400 270V400H0z" fill="${near}"/><path d="M200 262v-34M200 240l-14 10M200 240l14 10" stroke="#2B1A63" stroke-width="4" stroke-linecap="round"/></g><g fill="#2B1A63" fill-opacity=".22" font-family="sans-serif" font-size="22" font-weight="700">${[0, 1, 2, 3].map(i => `<text x="${20 + (i % 2) * 150}" y="${70 + i * 95}" transform="rotate(-14 200 200)">${xml(viewer)}님이 보는 중</text>`).join('')}</g></svg>`;
   };
+  // 이용 멈춤: 진행 중인 신청과 대화를 함께 끝낸다
+  async function stop(id) {
+    await q(`update members set status='suspended', wait_until=null where id=$1`, [id]);
+    await q(`update calls c set ended_at=now(), end_reason='report' from call_requests r where r.id=c.request_id and (r.from_member=$1 or r.to_member=$1) and c.ended_at is null`, [id]);
+    await q(`update call_requests r set status='cancelled' where (from_member=$1 or to_member=$1) and (status='pending' or (status='accepted' and not exists (select 1 from calls c where c.request_id=r.id)))`, [id]);
+  }
   const admin = me => { if (!me.is_admin) throw new Bad('관리자만 할 수 있습니다.', 403); };
 
   const open = {
@@ -178,6 +184,53 @@ function make({ q, appId, cert, buildToken }) {
       if (!s[n - 1].open) throw new Bad('지금은 볼 수 없는 사진입니다.', 403);
       return { svg: sample(c.sex, n, me.nickname) };
     },
+    async noticeOk(b, me) { await q('update members set notice=null where id=$1', [me.id]); return { ok: true }; },
+    async reports(b, me) {
+      admin(me);
+      const list = await q(`select p.id, p.reason, p.status, p.result, p.created_at, p.handled_at, a.nickname "from", t.nickname "to", t.status "toStatus", c.kind,
+          (select count(distinct x.reporter)::int from reports x where x.target=p.target) people,
+          (select count(*)::int from reports x where x.target=p.target and x.status='confirmed') confirmed
+        from reports p join members a on a.id=p.reporter join members t on t.id=p.target left join calls c on c.id=p.call_id
+        order by (p.status='open') desc, p.created_at desc limit 100`);
+      const stopped = await q(`select id, nickname nick from members where status='suspended' order by nickname limit 200`);
+      return { list, stopped };
+    },
+    async reportGet(b, me) {
+      admin(me);
+      const id = uuid(b.id);
+      const [p] = await q(`select p.id, p.reason, p.status, p.result, p.note, p.created_at, p.handled_at, h.nickname handler, p.reporter, p.target, a.nickname "from", t.nickname "to", t.status "toStatus",
+          t.birth_year, t.region, t.intro, c.id call_id, c.kind, c.created_at call_at, extract(epoch from coalesce(c.ended_at,c.ends_at)-c.connected_at)::int secs,
+          (select count(distinct x.reporter)::int from reports x where x.target=p.target) people,
+          (select count(*)::int from reports x where x.target=p.target and x.status='confirmed') confirmed
+        from reports p join members a on a.id=p.reporter join members t on t.id=p.target left join members h on h.id=p.handled_by left join calls c on c.id=p.call_id where p.id=$1`, [id]);
+      if (!p) throw new Bad('신고를 찾을 수 없습니다.', 404);
+      const talk = p.call_id ? await q('select member_id, body, created_at from messages where call_id=$1 order by id limit 500', [p.call_id]) : [];
+      if (talk.length) await q(`insert into admin_log (admin_id,action,report_id) values ($1,'대화 열람',$2)`, [me.id, id]);
+      const { reporter, target, birth_year, call_id, ...out } = p;
+      return { ...out, self: target === me.id, age: age(birth_year), talk: talk.map(x => ({ by: x.member_id === target ? 'to' : 'from', body: x.body, at: x.created_at })) };
+    },
+    async reportDone(b, me) {
+      admin(me);
+      const id = uuid(b.id), res = b.result, note = str(b.note, 200) || null;
+      if (!['dismiss', 'warn', 'suspend'].includes(res)) throw new Bad('처리 방법을 골라 주세요.');
+      const [o] = await q('select target from reports where id=$1', [id]);
+      if (!o) throw new Bad('신고를 찾을 수 없습니다.', 404);
+      if (o.target === me.id) throw new Bad('나에 대한 신고는 내가 처리할 수 없습니다. 다른 관리자가 처리해야 합니다.');
+      const [p] = await q(`update reports set status=$2, result=$3, note=$4, handled_by=$5, handled_at=now() where id=$1 and status='open' returning reporter, target`,
+        [id, res === 'dismiss' ? 'dismissed' : 'confirmed', res, note, me.id]);
+      if (!p) throw new Bad('이미 처리된 신고입니다.');
+      if (res === 'suspend') await stop(p.target);
+      if (res === 'warn') await q('update members set notice=$2 where id=$1', [p.target, '회사에서 경고를 드립니다. 다른 회원이 불편을 느낀 대화가 확인되었습니다. 같은 일이 다시 생기면 이용이 멈춥니다.']);
+      if (res === 'dismiss' && b.unblock === true) await q('delete from blocks where member_id=$1 and blocked_id=$2', [p.reporter, p.target]);
+      await q('insert into admin_log (admin_id,action,report_id,member_id) values ($1,$2,$3,$4)', [me.id, { dismiss: '문제 없음', warn: '경고', suspend: '이용 멈춤' }[res], id, p.target]);
+      return need.reports(b, me);
+    },
+    async memberOn(b, me) {
+      admin(me);
+      const [m] = await q(`update members set status='active' where id=$1 and status='suspended' returning id`, [uuid(b.id)]);
+      if (m) await q(`insert into admin_log (admin_id,action,member_id) values ($1,'이용 풀기',$2)`, [me.id, m.id]);
+      return need.reports(b, me);
+    },
     async sales(b, me) { admin(me); return { sales: await q('select * from sales order by start_min, id') }; },
     async saleAdd(b, me) {
       admin(me);
@@ -225,7 +278,7 @@ function make({ q, appId, cert, buildToken }) {
         order by m.id, c.created_at desc limit 20`, [me.id]);
       const [mc] = await q(`select ${CHECKS} from members m where m.id=$1`, [me.id]);
       return {
-        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks,
+        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, notice: me.notice, todo: me.is_admin ? (await q(`select count(*)::int n from reports where status='open'`))[0].n : 0, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks,
         inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message, kind: x.kind })),
         live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at, kind: l.kind } : null,
       };
@@ -447,7 +500,11 @@ function make({ q, appId, cert, buildToken }) {
     if (Object.hasOwn(open, a)) return open[a](body, token);
     if (!Object.hasOwn(need, a)) throw new Bad('잘못된 요청입니다.');
     const me = await who(token);
-    if (!me) throw new Bad('다시 들어와 주세요.', 401);
+    if (!me) {
+      const [x] = token ? await q(`select 1 from sessions s join members m on m.id=s.member_id where s.token_hash=$1 and s.expires_at>now() and m.status='suspended'`, [sha(token)]) : [];
+      if (x) throw new Bad('신고가 확인되어 이용이 멈추었습니다. 잘못된 처리라고 생각하시면 회사에 문의해 주세요.', 403);
+      throw new Bad('다시 들어와 주세요.', 401);
+    }
     return need[a](body, me);
   };
 }

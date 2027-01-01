@@ -1,6 +1,6 @@
 // 다이렉트 매칭 시험 통화 서버. q(sql, params)는 결과 행 배열을 돌려준다.
 const crypto = require('crypto');
-const { TICKETS, saleState } = require('./_prices');
+const { tickets, saleState, DAYS, dateOf, startOf } = require('./_prices');
 
 const REG = ['김포', '일산', '파주', '인천', '부천', '서울', '그 밖의 지역'];
 const WHEN = ['1년 안에', '2~3년 안에', '좋은 사람을 만나면'];
@@ -163,6 +163,13 @@ function make({ q, appId, cert, buildToken, webpush }) {
     const rows = await q(`update bookings set reminded=true where status='accepted' and not reminded and request_id is null and at between now() - interval '5 minutes' and now() + interval '10 minutes' returning from_member, to_member`);
     for (const x of rows) await notify([x.from_member, x.to_member], '곧 약속한 시간입니다. 들어와서 기다려 주세요.', 'book');
   }
+  const ticketList = async () => { const [x] = await q(`select value from settings where key='tickets'`); return tickets(x && x.value); };
+  const log = (me, action, detail, member, report) => q('insert into admin_log (admin_id,action,detail,member_id,report_id) values ($1,$2,$3,$4,$5)', [me.id, action, detail ? detail.slice(0, 300) : null, member || null, report || null]);
+  const won = n => (n == null ? '판매 안 함' : n.toLocaleString('ko-KR') + '원');
+  const clock = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const saleText = x => `${x.name}, ${x.on_date || (x.days.length === 7 ? '매일' : x.days.join('·'))} ${clock(x.start_min)}~${clock(x.end_min)}, 일반 ${won(x.price)}, 확인 회원 ${won(x.member_price)}`;
+  // 같은 종류끼리만 겹침을 막는다. 날짜 행사는 그날 요일 행사보다 먼저다.
+  const overlap = (days, date, a, z, id) => q(`select 1 from sales where active and id<>$5::bigint and start_min<$3::int and end_min>$2::int and case when $4::text is null then on_date is null and days && $1::text[] else on_date=$4::text end limit 1`, [days, a, z, date, id || 0]);
   const admin = me => { if (!me.is_admin) throw new Bad('관리자만 할 수 있습니다.', 403); };
 
   const open = {
@@ -171,7 +178,7 @@ function make({ q, appId, cert, buildToken, webpush }) {
       const me = await who(token);
       const ck = me ? await q(`select kind from verifications where member_id=$1 and kind in ('본인','미혼')`, [me.id]) : [];
       const sale = saleState(await q('select * from sales where active order by id'));
-      return { now: Date.now(), in: !!me, verified: ck.length === 2, tickets: TICKETS, sale };
+      return { now: Date.now(), in: !!me, verified: ck.length === 2, tickets: await ticketList(), sale };
     },
     async join(b) {
       const code = str(b.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -266,34 +273,144 @@ function make({ q, appId, cert, buildToken, webpush }) {
       admin(me);
       const [m] = await q(`update members set status='active' where id=$1 and status='suspended' returning id`, [uuid(b.id)]);
       if (m) await q(`insert into admin_log (admin_id,action,member_id) values ($1,'이용 풀기',$2)`, [me.id, m.id]);
-      return need.reports(b, me);
+      return b.from === 'members' ? need.members(b, me) : need.reports(b, me);
     },
-    async sales(b, me) { admin(me); return { sales: await q('select * from sales order by start_min, id') }; },
+    async sales(b, me) {
+      admin(me);
+      return { today: dateOf(Date.now()), tickets: await ticketList(), sales: await q(`select * from sales order by active desc, on_date nulls last, start_min, id limit 100`) };
+    },
     async saleAdd(b, me) {
       admin(me);
+      const id = b.id == null ? null : Number(b.id);
+      if (id !== null && !Number.isInteger(id)) throw new Bad('잘못된 요청입니다.');
       const name = str(b.name, 20), all = daysOf(b.days), W = DAY.slice(0, 5), E = DAY.slice(5);
-      const days = all[0] === '모두 가능' ? DAY : all[0] === '평일' ? W : all[0] === '주말' ? E : all;
+      let days = all[0] === '모두 가능' ? DAY : all[0] === '평일' ? W : all[0] === '주말' ? E : all, date = null;
       const a = Number(b.start), z = Number(b.end), p = Number(b.price), mp = Number(b.memberPrice);
       if (!name) throw new Bad('행사 이름을 적어 주세요.');
+      if (b.date != null) {
+        date = str(b.date, 10);
+        const t = /^\d{4}-\d{2}-\d{2}$/.test(date) ? startOf(date) : NaN;
+        if (!(t > 0) || dateOf(t) !== date) throw new Bad('행사 날짜를 골라 주세요.');
+        if (t + z * 60e3 <= Date.now()) throw new Bad('이미 지난 시간입니다. 날짜와 시간을 확인해 주세요.');
+        if (t > Date.now() + 366 * 86400e3) throw new Bad('1년 안의 날짜를 골라 주세요.');
+        days = [DAYS[new Date(t + 9 * 3600e3).getUTCDay()]];
+      }
       if (!days.length) throw new Bad('요일을 골라 주세요.');
       if (![a, z].every(x => Number.isInteger(x) && x % 30 === 0) || a < 0 || z > 1440 || z <= a) throw new Bad('끝나는 시각을 시작 시각보다 늦게 골라 주세요.');
       if (![p, mp].every(x => Number.isInteger(x) && x >= 100 && x <= 100000 && x % 100 === 0)) throw new Bad('가격은 100원 단위로 100원부터 100,000원까지 적어 주세요.');
       if (mp > p) throw new Bad('확인 회원 가격이 일반 가격보다 비쌉니다.');
-      const same = await q('select 1 from sales where active and days && $1::text[] and start_min<$3::int and end_min>$2::int', [days, a, z]);
-      if (same.length) throw new Bad('같은 시간에 켜진 행사가 있습니다. 먼저 끄거나 시간을 바꿔 주세요.');
-      await q('insert into sales (name,days,start_min,end_min,price,member_price) values ($1,$2,$3,$4,$5,$6)', [name, days, a, z, p, mp]);
+      const [old] = id === null ? [] : await q('select * from sales where id=$1', [id]);
+      if (id !== null && !old) throw new Bad('행사를 찾을 수 없습니다.', 404);
+      if ((!old || old.active) && (await overlap(days, date, a, z, id)).length) throw new Bad('같은 시간에 켜진 행사가 있습니다. 먼저 끄거나 시간을 바꿔 주세요.');
+      const [x] = old
+        ? await q('update sales set name=$1, days=$2, start_min=$3, end_min=$4, price=$5, member_price=$6, on_date=$7 where id=$8 returning *', [name, days, a, z, p, mp, date, id])
+        : await q('insert into sales (name,days,start_min,end_min,price,member_price,on_date) values ($1,$2,$3,$4,$5,$6,$7) returning *', [name, days, a, z, p, mp, date]);
+      if (!old || saleText(old) !== saleText(x)) await log(me, old ? '행사 고침' : '행사 만듦', (old ? saleText(old) + ' → ' : '') + saleText(x));
       return need.sales(b, me);
     },
     async saleSet(b, me) {
       admin(me);
+      const id = Number(b.id), on = b.on === true;
+      if (!Number.isInteger(id)) throw new Bad('잘못된 요청입니다.');
+      const [x] = await q('select * from sales where id=$1', [id]);
+      if (!x) throw new Bad('행사를 찾을 수 없습니다.', 404);
+      if (on && x.on_date && startOf(x.on_date) + x.end_min * 60e3 <= Date.now()) throw new Bad('이미 지난 행사입니다. 고치기에서 날짜를 바꿔 주세요.');
+      if (on && (await overlap(x.days, x.on_date, x.start_min, x.end_min, id)).length) throw new Bad('같은 시간에 켜진 행사가 있습니다.');
+      const [y] = await q('update sales set active=$2 where id=$1 and active<>$2 returning id', [id, on]);
+      if (y) await log(me, on ? '행사 켬' : '행사 끔', saleText(x));
+      return need.sales(b, me);
+    },
+    async priceSet(b, me) {
+      admin(me);
+      const old = await ticketList(), v = {}, diff = [];
+      for (const t of old) {
+        const x = (b.prices || {})[t.id];
+        if (!Array.isArray(x) || x.length !== 2) throw new Bad('가격을 모두 적어 주세요.');
+        const [p, m] = x;
+        if (![p, m].every(n => n === null || (Number.isInteger(n) && n >= 100 && n <= 1000000 && n % 100 === 0)) || m === null) throw new Bad(`${t.name} 가격은 100원 단위로 100원부터 1,000,000원까지 적어 주세요.`);
+        if (p !== null && m > p) throw new Bad(`${t.name}의 확인 회원 가격이 일반 가격보다 비쌉니다.`);
+        v[t.id] = [p, m];
+        if (p !== t.price[0]) diff.push(`${t.name} 일반 ${won(t.price[0])} → ${won(p)}`);
+        if (m !== t.price[1]) diff.push(`${t.name} 확인 회원 ${won(t.price[1])} → ${won(m)}`);
+      }
+      if (diff.length) {
+        await q(`insert into settings (key,value) values ('tickets',$1::jsonb) on conflict (key) do update set value=excluded.value`, [JSON.stringify(v)]);
+        await log(me, '이용권 가격 바꿈', diff.join(', '));
+      }
+      return { ...(await need.sales(b, me)), changed: diff.length };
+    },
+    async manage(b, me) {
+      admin(me);
+      const [n] = await q(`select (select count(*)::int from members where status='active') members,
+        (select count(*)::int from members m where m.status='active' and ${ONLINE}) online,
+        (select count(*)::int from members where status='suspended') stopped,
+        (select count(*)::int from reports where status='open') reports,
+        (select count(*)::int from invites where used_at is null and expires_at>now()) invites`);
+      const days = await q(`select to_char(d,'YYYY-MM-DD') "day",
+          (select count(*)::int from members m where (m.created_at at time zone 'Asia/Seoul')::date=d::date) joined,
+          (select count(*)::int from call_requests r where (r.created_at at time zone 'Asia/Seoul')::date=d::date) asks,
+          (select count(*)::int from calls c where c.connected_at is not null and (c.connected_at at time zone 'Asia/Seoul')::date=d::date) talks
+        from generate_series((now() at time zone 'Asia/Seoul')::date - 6, (now() at time zone 'Asia/Seoul')::date, interval '1 day') d order by d desc`);
+      return { n, days, sale: saleState(await q('select * from sales where active')) };
+    },
+    async members(b, me) {
+      admin(me);
+      const list = await q(`select m.id, m.nickname, m.sex, m.birth_year, m.region, m.status, m.is_admin, m.created_at, m.last_seen_at, coalesce(${ONLINE}, false) online, ${CHECKS},
+          (select count(distinct p.reporter)::int from reports p where p.target=m.id) reported, (select count(*)::int from reports p where p.target=m.id and p.status='confirmed') confirmed
+        from members m where m.status<>'left' order by (m.status='suspended') desc, m.created_at desc limit 500`);
+      return { list: list.map(m => ({ ...card(m), sex: m.sex, status: m.status, admin: m.is_admin, self: m.id === me.id, joined: m.created_at, seen: m.last_seen_at, online: m.online, reported: m.reported, confirmed: m.confirmed })) };
+    },
+    // 서류를 받기 전이므로 시험용 표시만 켜고 끈다. 실제 확인 표시는 이 화면에서 만들거나 지울 수 없다.
+    async checkSet(b, me) {
+      admin(me);
+      const id = uuid(b.id), kind = b.kind, on = b.on === true;
+      if (!['본인', '미혼', '직장', '학력', '소득'].includes(kind)) throw new Bad('확인 항목을 골라 주세요.');
+      const [m] = await q(`select id from members where id=$1 and status<>'left'`, [id]);
+      if (!m) throw new Bad('회원을 찾을 수 없습니다.', 404);
+      const done = on ? await q(`insert into verifications (member_id,kind,status) values ($1,$2,'test') on conflict do nothing returning kind`, [id, kind])
+        : await q(`delete from verifications where member_id=$1 and kind=$2 and status='test' returning kind`, [id, kind]);
+      if (done.length) await log(me, on ? '시험용 확인 표시 켬' : '시험용 확인 표시 끔', kind, id);
+      return need.members(b, me);
+    },
+    async memberStop(b, me) {
+      admin(me);
+      const id = uuid(b.id), why = str(b.why, 200);
+      if (!why) throw new Bad('멈추는 까닭을 적어 주세요.');
+      if (id === me.id) throw new Bad('내 계정은 멈출 수 없습니다.');
+      const [m] = await q(`select id from members where id=$1 and status='active'`, [id]);
+      if (!m) throw new Bad('이미 멈추었거나 탈퇴한 회원입니다.');
+      await stop(id);
+      await log(me, '이용 멈춤', why, id);
+      return need.members(b, me);
+    },
+    async invites(b, me) {
+      admin(me);
+      return { list: await q(`select i.id, i.note, i.expires_at, i.used_at, i.created_at, m.nickname nick from invites i left join members m on m.invite_id=i.id order by i.id desc limit 200`) };
+    },
+    async inviteAdd(b, me) {
+      admin(me);
+      const n = Number(b.count), note = str(b.note, 30);
+      if (!Number.isInteger(n) || n < 1 || n > 10) throw new Bad('한 번에 1개부터 10개까지 만들 수 있습니다.');
+      if (contact(note)) throw new Bad('메모에 전화번호나 메신저 아이디는 적지 말아 주세요.');
+      const [o] = await q(`select count(*)::int n from invites where used_at is null and expires_at>now()`);
+      if (o.n + n > 50) throw new Bad('안 쓴 초대 코드는 50개까지 둘 수 있습니다. 쓰지 않을 코드를 먼저 정리해 주세요.');
+      // 헷갈리는 글자(0, O, 1, I, L)는 뺀다
+      const AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', codes = Array.from({ length: n }, () => Array.from({ length: 8 }, () => AB[crypto.randomInt(AB.length)]).join(''));
+      await q(`insert into invites (code_hash,note,expires_at) select x,$2,now()+interval '30 days' from unnest($1::text[]) x`, [codes.map(sha), note || null]);
+      await log(me, '초대 코드 만듦', `${n}개${note ? ', ' + note : ''}`);
+      return { ...(await need.invites(b, me)), codes: codes.map(c => c.slice(0, 4) + '-' + c.slice(4)) };
+    },
+    async inviteOff(b, me) {
+      admin(me);
       const id = Number(b.id);
       if (!Number.isInteger(id)) throw new Bad('잘못된 요청입니다.');
-      if (b.on === true) {
-        const same = await q('select 1 from sales s join sales o on o.id<>s.id and o.active and o.days && s.days and o.start_min<s.end_min and o.end_min>s.start_min where s.id=$1', [id]);
-        if (same.length) throw new Bad('같은 시간에 켜진 행사가 있습니다.');
-      }
-      await q('update sales set active=$2 where id=$1', [id, b.on === true]);
-      return need.sales(b, me);
+      const [x] = await q(`update invites set expires_at=now() where id=$1 and used_at is null and expires_at>now() returning note`, [id]);
+      if (x) await log(me, '초대 코드 막음', `${id}번${x.note ? ', ' + x.note : ''}`);
+      return need.invites(b, me);
+    },
+    async adminLog(b, me) {
+      admin(me);
+      return { list: await q(`select l.id, l.action, l.detail, l.at, a.nickname "by", coalesce(m.nickname, t.nickname) who from admin_log l join members a on a.id=l.admin_id left join members m on m.id=l.member_id left join reports p on p.id=l.report_id left join members t on t.id=p.target order by l.id desc limit 200`) };
     },
     async state(b, me) {
       // 즉시응답인데 신청을 놓치면 대기로 내린다
@@ -625,7 +742,7 @@ function make({ q, appId, cert, buildToken, webpush }) {
     const me = await who(token);
     if (!me) {
       const [x] = token ? await q(`select 1 from sessions s join members m on m.id=s.member_id where s.token_hash=$1 and s.expires_at>now() and m.status='suspended'`, [sha(token)]) : [];
-      if (x) throw new Bad('신고가 확인되어 이용이 멈추었습니다. 잘못된 처리라고 생각하시면 회사에 문의해 주세요.', 403);
+      if (x) throw new Bad('회사에서 이용을 멈추었습니다. 잘못된 처리라고 생각하시면 회사에 문의해 주세요.', 403);
       throw new Bad('다시 들어와 주세요.', 401);
     }
     return need[a](body, me);

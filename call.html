@@ -31,7 +31,7 @@ h2{margin:36px 0 12px;font-size:21px;line-height:1.4;font-weight:800;letter-spac
 .lead{margin:10px 0 0;color:var(--soft)}
 label.f,.lab{display:block;margin:24px 0 8px;font-weight:800}
 .hint{font-size:15px;color:var(--soft);margin:6px 0 0}
-input[type=text],select.f,textarea{width:100%;min-height:54px;border:2px solid var(--line);border-radius:14px;background:#fff;padding:12px 16px}
+input[type=text],input[type=date],select.f,textarea{width:100%;min-height:54px;border:2px solid var(--line);border-radius:14px;background:#fff;padding:12px 16px}
 textarea{min-height:104px;resize:vertical}
 fieldset{border:0;margin:24px 0 0;padding:0;min-width:0}
 legend{padding:0;margin:0 0 8px;font-weight:800}
@@ -101,7 +101,7 @@ dialog h2{margin-top:0}
 .who .st,.st{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 11px;border-radius:14px;font-size:14px;font-weight:800;background:#EFEAFB;color:var(--ink)}.st i{width:9px;height:9px;border-radius:50%;background:#8E82B0;flex:none}.st small{font-size:14px;font-weight:500}
 .st.fast{background:var(--violet);color:#fff}.st.fast i{background:#FFD3E2}.st.now{background:#DDF5E6}.st.now i{background:#1B8A4B}.st.wait{background:#FFF1CF}.st.wait i{background:#B87900}.st.busy{background:var(--blush)}.st.busy i{background:var(--red)}
 .md[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff}
-section.who .btn,div.who .btn{margin-top:12px}.pic{margin-top:14px;border-radius:18px;overflow:hidden;background:var(--lilac);aspect-ratio:1;display:grid;place-items:center}.pic img{display:block;width:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:none}
+section.who .btn,div.who .btn{margin-top:12px}.who .chips span{display:flex}.nums{margin-top:18px}.nav{display:flex!important;align-items:center;justify-content:space-between;gap:12px}.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.nums>div{background:var(--lilac);border-radius:18px;padding:14px 6px}.nums b{display:block;font-size:30px;line-height:1.2;font-weight:900}.nums small{font-size:15px}.wk{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.wk th,.wk td{text-align:right;padding:10px 4px;border-bottom:1px solid var(--line);font-weight:500}.wk th:first-child{text-align:left}.wk thead th{font-size:15px;color:var(--soft)}.who .two label.f{margin:12px 0 6px;font-size:15px}.pic{margin-top:14px;border-radius:18px;overflow:hidden;background:var(--lilac);aspect-ratio:1;display:grid;place-items:center}.pic img{display:block;width:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:none}
 .tmr{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}.log{height:min(52vh,460px);overflow-y:auto;background:#fff;border-radius:22px;padding:16px;margin-top:8px;display:flex;flex-direction:column;gap:8px}.log>:first-child{margin-top:auto}
 .msgb{align-self:flex-start;max-width:82%;background:var(--lilac);border-radius:18px 18px 18px 4px;padding:10px 15px;white-space:pre-wrap;line-height:1.5}.msgb.me{align-self:flex-end;background:var(--violet);color:#fff;border-radius:18px 18px 4px 18px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.say{display:flex;gap:8px;margin-top:10px}.say input{flex:1;min-width:0}.say .btn{min-height:54px}
@@ -201,6 +201,10 @@ const RANK=Object.keys(STATE), OPEN=['fast','now','wait'];
 const st=(p,long)=>`<span class="st ${p.at}"><i></i>${STATE[p.at][0]}${long?`<small>${STATE[p.at][1]}</small>`:''}</span>`;
 const RES={dismiss:'문제 없음',warn:'경고함',suspend:'이용 멈춤'};
 const when=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+clock(t)};
+const ONEDAY='하루만';
+const mlist=()=>{const w=(S.mq||'').trim(),L=S.mb.filter(x=>x.nick.includes(w));
+return `<h2>회원 <span class="meta">${L.length}명</span></h2>`+(L.map(x=>`<div class="who ${x.status==='suspended'?'off':''}"><b class="name">${esc(x.nick)}${x.self?' (나)':''}</b><div class="meta">${x.sex}, ${esc(x.age)}, ${esc(x.region)}${x.admin?', 관리자':''}</div><div class="meta">${x.status==='suspended'?'이용 멈춤':x.online?'지금 접속 중':x.seen?'마지막 접속 '+when(x.seen):'접속 기록 없음'}${x.reported?', 신고한 사람 '+x.reported+'명(확인 '+x.confirmed+'건)':''}</div>
+<div class="lab" style="font-size:15px;margin-top:14px">시험용 확인 표시</div><div class="chips">${CHECK.map(([k])=>`<label><input type="checkbox" data-ck="${x.id}" value="${k}" ${x.checks[k]?'checked':''} ${x.checks[k]==='verified'?'disabled':''}><span>${k}</span></label>`).join('')}</div>${x.status==='suspended'?`<button class="btn small" data-memon="${x.id}">이용 풀기</button>`:x.self?'':`<button class="btn small line" data-memstop="${x.id}" style="color:var(--red)">이용 멈추기</button>`}</div>`).join('')||'<p class="lead">찾는 회원이 없습니다.</p>')};
 const won=n=>n.toLocaleString('ko-KR')+'원';
 const clock=t=>{const d=new Date(t),h=d.getHours();return (h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(d.getMinutes()?' '+d.getMinutes()+'분':'')};
 const bio=p=>`<div class="chk">${badge(p)}</div><dl class="bio"><div><dt>나이와 지역</dt><dd>${esc(p.age)}, ${esc(p.region)}</dd></div>${[['결혼 시기',p.when],['중요한 것',p.vals.join(', ')],['한 줄 소개',p.intro],['담배',p.smoke],['술',p.drink],['아이 계획',p.kids],['살고 싶은 곳',p.home],['가능한 때',slot(p)]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
@@ -265,7 +269,7 @@ ${any?'<button class="btn line" data-act="clear">조건 모두 지우기</button
 ${sect(OPEN,'지금 이야기할 수 있는 분',!any?'아직 들어온 분이 없습니다. 들어오면 바로 나타납니다.':'조건에 맞는 분이 없습니다. 조건을 넓혀 보세요.')}${sect(['busy','rest'],'잠시 뒤에 가능한 분')}${sect(['later'],'지금 없는 분')}
 ${S.talks.length?`<h2>마음이 같았던 분</h2>${S.talks.map(x=>`<div class="row"><div><b>${esc(x.nick)}</b><small>${x.asked?'사진을 서로 보여 주자고 합니다':'사진을 서로 보여 줄 수 있습니다'}</small></div><button class="btn small ${x.asked?'':'line'}" data-talk="${x.callId}">사진</button></div>`).join('')}`:''}
 <h2>내 정보</h2><div class="row" style="padding-top:0"><div><b>${esc(m.nick)}</b><small>${esc(slot(m)||'통화할 수 있는 시간을 정하지 않았습니다')}</small></div><button class="btn small line" data-act="edit">고치기</button></div>
-<div class="row"><div><b>신원 확인</b><small>${had(m).length?had(m).join(', ')+' 확인됨'+(Object.values(m.checks).includes('test')?' (시험용)':''):'아직 확인된 것이 없습니다'}</small></div><button class="btn small line" data-act="papers">보기</button></div>${m.admin?`<div class="row"><div><b>신고 관리</b><small>${m.todo?'확인할 신고 '+m.todo+'건':'확인할 신고가 없습니다'}</small></div><button class="btn small ${m.todo?'':'line'}" data-act="reports">열기</button></div>`:''}${m.admin?'<div class="row"><div><b>번개세일 관리</b><small>관리자에게만 보입니다</small></div><button class="btn small line" data-act="admin">열기</button></div>':''}`},
+<div class="row"><div><b>신원 확인</b><small>${had(m).length?had(m).join(', ')+' 확인됨'+(Object.values(m.checks).includes('test')?' (시험용)':''):'아직 확인된 것이 없습니다'}</small></div><button class="btn small line" data-act="papers">보기</button></div>${m.admin?`<div class="row"><div><b>관리 화면</b><small>${m.todo?'확인할 신고 '+m.todo+'건':'가격, 행사, 회원, 초대 코드'}</small></div><button class="btn small ${m.todo?'':'line'}" data-act="manage">열기</button></div>`:''}`},
 
 photo:()=>{const P=S.ph;return head(4)+`<h1 tabindex="-1">${esc(P.nick)}님과<br>사진 나누기</h1><p class="lead">두 분이 모두 승낙해야 서로의 사진이 열립니다. 24시간이 지나면 저절로 닫히고, 언제든 닫을 수 있습니다.</p><p class="err" role="alert"></p>
 ${P.stages.map(x=>{const n=x.stage,t=n===1?'먼 발치 사진':'잘 보이는 사진';
@@ -278,21 +282,53 @@ return `<section class="who" aria-label="${t}"><b class="name">${n}단계. ${t}<
 <div class="note"><b>사진을 퍼뜨리지 마세요</b>화면 캡처를 완전히 막을 수는 없습니다. 사진에는 보는 사람의 닉네임이 옅게 찍히며, 퍼뜨린 회원은 이용을 멈춥니다.</div>
 <p class="hint">시험 기간에는 실제 사진 대신 풍경 그림이 나옵니다.</p><button class="btn line" data-act="home">목록으로 돌아가기</button>`},
 
-admin:()=>{const hm=m=>{const h=Math.floor(m/60);return (m===1440?'밤 12시':h===0?'밤 12시(0시)':h<6?'새벽 '+h+'시':hh(h))+(m%60?' 30분':'')},tm=(a,z,v)=>Array.from({length:(z-a)/30+1},(_,i)=>a+i*30).map(m=>`<option value="${m}" ${m===v?'selected':''}>${hm(m)}</option>`).join('');
-return head(2)+`<h1 tabindex="-1">번개세일 관리</h1><p class="lead">정한 시간이 되면 첫 화면과 이용권 화면에 자동으로 열리고 닫힙니다. 세일 이용권은 1시간권입니다.</p><p class="err" role="alert">${esc(S.msg)}</p>
-${S.sales.map(x=>`<div class="who ${x.active?'':'off'}"><b class="name">${esc(x.name)}</b><div class="meta">${esc(dayText(x.days)==='모두 가능'?'매일':dayText(x.days))} ${hm(x.start_min)}~${hm(x.end_min)}</div><p class="say">확인 회원 ${won(x.member_price)}, 일반 ${won(x.price)}</p><button class="btn small ${x.active?'line':''}" style="margin-top:12px" data-sale="${x.id}" data-on="${x.active?'':'1'}">${x.active?'끄기':'켜기'}</button></div>`).join('')||'<p class="lead">만든 행사가 없습니다.</p>'}
-<h2>새 행사 만들기</h2><label class="f" for="sn" style="margin-top:0">행사 이름</label><input type="text" id="sn" maxlength="20" value="번개세일">
-<fieldset><legend>요일</legend>${chips('dq',[...DAYSET,PICKDAY],'radio','모두 가능')}<div id="dd" style="margin-top:12px" hidden>${chips('days',DAY,'checkbox')}</div></fieldset>
-<fieldset><legend>시간</legend><div class="span" style="margin-top:0"><select class="f" id="s1" aria-label="시작 시각">${tm(0,1410,1320)}</select><span>부터</span><select class="f" id="s2" aria-label="끝나는 시각">${tm(30,1440,1380)}</select><span>까지</span></div></fieldset>
-<div class="two"><div><label class="f" for="p2">확인 회원 가격</label><input type="text" inputmode="numeric" id="p2" value="1000"></div><div><label class="f" for="p1">일반 가격</label><input type="text" inputmode="numeric" id="p1" value="2000"></div></div>
-<button class="btn" data-act="saleAdd" style="margin-top:20px">행사 만들기</button><button class="btn line" data-act="home">목록으로 돌아가기</button>`},
+manage:()=>{const g=S.mg,n=g.n,L=g.sale.live,N=g.sale.next;
+const go=(act,t,d,hot)=>`<button class="who nav" data-act="${act}"><span><b class="name">${t}</b><span class="meta">${d}</span></span>${hot?`<span class="st busy"><i></i>${hot}</span>`:''}</button>`;
+return head(2)+`<h1 tabindex="-1">관리 화면</h1><p class="err" role="alert">${esc(S.msg)}</p>
+<div class="nums"><div><b>${n.online}</b><small>지금 접속</small></div><div><b>${n.members}</b><small>이용 회원</small></div><div><b>${g.days[0].talks}</b><small>오늘 대화</small></div></div>
+${go('reports','신고 관리',n.reports?'확인이 필요합니다':'확인할 신고가 없습니다',n.reports?n.reports+'건':'')}
+${go('admin','가격과 행사',L?esc(L.name)+' 진행 중':N?'다음 행사: '+esc(N.name)+', '+when(new Date(N.from).toISOString()):'켜진 행사가 없습니다')}
+${go('members','회원 관리','이용 회원 '+n.members+'명'+(n.stopped?', 멈춘 회원 '+n.stopped+'명':''))}
+${go('invites','초대 코드','쓸 수 있는 코드 '+n.invites+'개')}
+${go('logs','관리 기록','누가 언제 무엇을 바꿨는지 봅니다')}
+<h2>지난 7일</h2><table class="wk"><thead><tr><th scope="col">날짜</th><th scope="col">가입</th><th scope="col">신청</th><th scope="col">연결된 대화</th></tr></thead><tbody>${g.days.map((d,i)=>`<tr><th scope="row">${i?+d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일':'오늘'}</th><td>${d.joined}</td><td>${d.asks}</td><td>${d.talks}</td></tr>`).join('')}</tbody></table>
+<button class="btn line" data-act="home" style="margin-top:24px">목록으로 돌아가기</button>`},
+
+admin:()=>{const D=S.sl,e=S.se,hm=m=>{const h=Math.floor(m/60);return (m===1440?'밤 12시':h===0?'밤 12시(0시)':h<6?'새벽 '+h+'시':hh(h))+(m%60?' 30분':'')},tm=(a,z,v)=>Array.from({length:(z-a)/30+1},(_,i)=>a+i*30).map(m=>`<option value="${m}" ${m===v?'selected':''}>${hm(m)}</option>`).join('');
+const dl=d=>{const t=new Date(d+'T00:00:00Z');return (t.getUTCMonth()+1)+'월 '+t.getUTCDate()+'일('+'일월화수목금토'[t.getUTCDay()]+')'},dt=x=>x.on_date?dl(x.on_date):dayText(x.days)==='모두 가능'?'매일':dayText(x.days),past=x=>x.on_date&&Date.parse(x.on_date+'T00:00:00+09:00')+x.end_min*6e4<=Date.now();
+const k=!e?'모두 가능':e.on_date?ONEDAY:DAYSET.includes(dayText(e.days))?dayText(e.days):PICKDAY;
+return head(2)+`<h1 tabindex="-1">가격과 행사</h1><p class="err" role="alert">${esc(S.msg)}</p>
+<h2>이용권 가격</h2><p class="lead" style="margin:0">저장하면 첫 화면과 이용권 화면에 바로 나옵니다. 일반 가격을 비우면 확인 회원에게만 팝니다.</p>
+${D.tickets.map(t=>`<div class="who"><b class="name">${esc(t.name)}</b><div class="two"><div><label class="f" for="g-${t.id}">일반</label><input type="text" inputmode="numeric" id="g-${t.id}" value="${t.price[0]==null?'':t.price[0].toLocaleString('ko-KR')}" placeholder="판매 안 함"></div><div><label class="f" for="m-${t.id}">확인 회원</label><input type="text" inputmode="numeric" id="m-${t.id}" value="${t.price[1].toLocaleString('ko-KR')}"></div></div></div>`).join('')}
+<p class="err" id="pe" role="alert"></p><button class="btn" data-act="priceSet">가격 저장하기</button>
+<h2>행사</h2><p class="lead" style="margin:0">정한 시간에 자동으로 열리고 닫힙니다. 행사 이용권은 1시간권입니다.</p>
+${D.sales.map(x=>`<div class="who ${x.active&&!past(x)?'':'off'}"><b class="name">${esc(x.name)}</b><div class="meta">${esc(dt(x))} ${hm(x.start_min)}~${hm(x.end_min)}${past(x)?', 지난 행사':x.active?'':', 꺼짐'}</div><p class="say">확인 회원 ${won(x.member_price)}, 일반 ${won(x.price)}</p><div class="two"><button class="btn small line" data-saleedit="${x.id}">고치기</button>${past(x)&&!x.active?'':`<button class="btn small ${x.active?'line':''}" data-sale="${x.id}" data-on="${x.active?'':'1'}">${x.active?'끄기':'켜기'}</button>`}</div></div>`).join('')||'<p class="lead">만든 행사가 없습니다.</p>'}
+<h2 id="sh" tabindex="-1">${e?'행사 고치기':'새 행사 만들기'}</h2><label class="f" for="sn" style="margin-top:0">행사 이름</label><input type="text" id="sn" maxlength="20" value="${esc(e?e.name:'번개세일')}">
+<fieldset><legend>언제</legend>${chips('dq',[...DAYSET,PICKDAY,ONEDAY],'radio',k).replace('<span>모두 가능</span>','<span>매일</span>')}<div id="dd" style="margin-top:12px" ${k===PICKDAY?'':'hidden'}>${chips('days',DAY,'checkbox',k===PICKDAY?e.days:[])}</div><div id="od" ${k===ONEDAY?'':'hidden'}><label class="f" for="so">행사 날짜</label><input type="date" id="so" min="${D.today}" value="${e&&e.on_date||''}"><p class="hint">같은 시간에 요일 행사가 있으면 그날은 이 행사만 열립니다.</p></div></fieldset>
+<fieldset><legend>시간</legend><div class="span" style="margin-top:0"><select class="f" id="s1" aria-label="시작 시각">${tm(0,1410,e?e.start_min:1320)}</select><span>부터</span><select class="f" id="s2" aria-label="끝나는 시각">${tm(30,1440,e?e.end_min:1380)}</select><span>까지</span></div></fieldset>
+<div class="two"><div><label class="f" for="p1">일반 가격</label><input type="text" inputmode="numeric" id="p1" value="${(e?e.price:2000).toLocaleString('ko-KR')}"></div><div><label class="f" for="p2">확인 회원 가격</label><input type="text" inputmode="numeric" id="p2" value="${(e?e.member_price:1000).toLocaleString('ko-KR')}"></div></div>
+<p class="err" id="se" role="alert"></p><button class="btn" data-act="saleAdd">${e?'고친 내용 저장하기':'행사 만들기'}</button>${e?'<button class="btn line" data-act="saleNew">고치지 않기</button>':''}<button class="btn line" data-act="manage">관리 화면으로</button>`},
+
+members:()=>{const w=S.mq||'';return head(2)+`<h1 tabindex="-1">회원 관리</h1><p class="err" role="alert">${esc(S.msg)}</p><label class="f" for="mq">닉네임으로 찾기</label><input type="text" id="mq" value="${esc(w)}" maxlength="8" autocomplete="off">
+<div id="ml">${mlist()}</div><button class="btn line" data-act="manage" style="margin-top:24px">관리 화면으로</button>`},
+
+invites:()=>{const L=S.iv,now=Date.now(),ok=L.filter(x=>!x.used_at&&new Date(x.expires_at)>now),old=L.filter(x=>!ok.includes(x));
+return head(2)+`<h1 tabindex="-1">초대 코드</h1><p class="lead">코드 하나로 한 사람이 가입합니다. 만든 날부터 30일 동안 쓸 수 있습니다.</p><p class="err" role="alert">${esc(S.msg)}</p>
+${S.codes?`<div class="inv"><b>새 코드입니다. 지금 복사해 두세요</b><p class="hint">안전을 위해 이 화면을 떠나면 다시 볼 수 없습니다.</p>${S.codes.map(c=>`<div class="code" style="font-size:28px">${c}</div>`).join('')}<button class="btn" data-act="codeCopy">모두 복사하기</button></div>`:''}
+<h2>새 코드 만들기</h2><div class="two"><div><label class="f" for="ic" style="margin-top:0">개수</label><select class="f" id="ic">${[1,2,3,4,5,10].map(n=>`<option value="${n}">${n}개</option>`).join('')}</select></div><div><label class="f" for="in" style="margin-top:0">메모 (선택)</label><input type="text" id="in" maxlength="30" placeholder="예: 김포 모임"></div></div><button class="btn" data-act="inviteAdd">코드 만들기</button>
+<h2>쓸 수 있는 코드 <span class="meta">${ok.length}개</span></h2>${ok.map(x=>`<div class="row"><div><b>${x.id}번${x.note?', '+esc(x.note):''}</b><small>${when(x.expires_at)}까지</small></div><button class="btn small line" data-invoff="${x.id}">막기</button></div>`).join('')||'<p class="lead" style="margin:0">남은 코드가 없습니다.</p>'}
+${old.length?`<h2>쓴 코드와 끝난 코드</h2>${old.map(x=>`<div class="row"><div><b>${x.id}번${x.note?', '+esc(x.note):''}</b><small>${x.used_at?(x.nick?esc(x.nick)+'님이 가입, ':'가입함, ')+when(x.used_at):'쓰지 않고 끝남'}</small></div></div>`).join('')}`:''}
+<button class="btn line" data-act="manage" style="margin-top:24px">관리 화면으로</button>`},
+
+logs:()=>head(2)+`<h1 tabindex="-1">관리 기록</h1><p class="lead">최근 200건입니다. 이 기록은 화면에서 고치거나 지울 수 없습니다.</p>
+${S.lg.map(x=>`<div class="row"><div><b>${esc(x.action)}${x.who?', '+esc(x.who)+'님':''}</b>${x.detail?`<div>${esc(x.detail)}</div>`:''}<small>${esc(x.by)}님, ${when(x.at)}</small></div></div>`).join('')||'<p class="lead">아직 기록이 없습니다.</p>'}<button class="btn line" data-act="manage" style="margin-top:24px">관리 화면으로</button>`,
 
 reports:()=>{const R=S.rep,open=R.list.filter(x=>x.status==='open'),done=R.list.filter(x=>x.status!=='open');
 const row=x=>`<button class="who ${x.status==='open'?'':'off'}" data-rep="${x.id}"><span class="st ${x.status==='open'?'busy':''}"><i></i>${x.status==='open'?'확인 필요':RES[x.result]||'처리됨'}</span><b class="name">${esc(x.reason)}</b><span class="meta">${esc(x.from)}님이 ${esc(x.to)}님을 신고, ${when(x.created_at)}</span><span class="tags">${x.kind==='chat'?'채팅':'통화'}, ${esc(x.to)}님을 신고한 사람 ${x.people}명${x.confirmed?', 확인된 신고 '+x.confirmed+'건':''}${x.toStatus==='suspended'?', 이용 멈춤 중':''}</span></button>`;
 return head(2)+`<h1 tabindex="-1">신고 관리</h1><p class="err" role="alert">${esc(S.msg)}</p>
 <h2>확인할 신고 <span class="meta">${open.length}건</span></h2>${open.map(row).join('')||'<p class="lead" style="margin:0">확인할 신고가 없습니다.</p>'}
 ${R.stopped.length?`<h2>이용을 멈춘 회원</h2>${R.stopped.map(x=>`<div class="row"><b>${esc(x.nick)}</b><button class="btn small line" data-on-member="${x.id}">풀기</button></div>`).join('')}`:''}
-${done.length?'<h2>처리한 신고</h2>'+done.map(row).join(''):''}<button class="btn line" data-act="home" style="margin-top:24px">목록으로 돌아가기</button>`},
+${done.length?'<h2>처리한 신고</h2>'+done.map(row).join(''):''}<button class="btn line" data-act="manage" style="margin-top:24px">관리 화면으로</button>`},
 
 rep1:()=>{const x=S.r1,d=x.secs>0?(x.secs>=60?Math.floor(x.secs/60)+'분 ':'')+x.secs%60+'초':'연결 안 됨';
 return head(2)+`<h1 tabindex="-1">${esc(x.reason)}</h1><p class="lead">${esc(x.from)}님이 ${esc(x.to)}님을 신고했습니다. ${when(x.created_at)}</p>
@@ -464,8 +500,21 @@ const A={
  async reports(){S.msg='';S.rep=await api('reports');show('reports')},
  async repDone(){const x=$('[name=rs]:checked');if(!x)throw Error('처리 방법을 골라 주세요.');S.rep=await api('reportDone',{id:S.r1.id,result:x.value,note:$('#nt').value,unblock:$('#ub').checked});S.msg='신고를 처리했습니다.';show('reports')},
  async noticeOk(){await api('noticeOk');await refresh()},
- async admin(){S.msg='';S.sales=(await api('sales')).sales;show('admin')},
- async saleAdd(){const d=whenDays();S.sales=(await api('saleAdd',{name:$('#sn').value,days:d,start:+$('#s1').value,end:+$('#s2').value,price:+$('#p1').value.replace(/\D/g,''),memberPrice:+$('#p2').value.replace(/\D/g,'')})).sales;S.msg='행사를 만들었습니다.';show('admin')},
+ async manage(){S.msg='';S.codes=null;S.mg=await api('manage');show('manage')},
+ async admin(){S.msg='';S.se=null;S.sl=await api('sales');show('admin')},
+ saleNew(){S.se=null;S.msg='';show('admin')},
+ async priceSet(){const P={},num=e=>{const v=$(e).value.replace(/[,\s원]/g,'');if(!v)return null;if(!/^\d+$/.test(v))throw Error('가격은 숫자로 적어 주세요.');return +v};
+  try{for(const t of S.sl.tickets)P[t.id]=[num('#g-'+t.id),num('#m-'+t.id)];S.sl=await api('priceSet',{prices:P})}catch(e){$('#pe').textContent=e.message;return}
+  S.msg=S.sl.changed?'가격을 바꿨습니다.':'바뀐 가격이 없습니다.';S.se=null;show('admin')},
+ async saleAdd(){const q=$('[name=dq]:checked')?.value,one=q===ONEDAY,num=e=>+$(e).value.replace(/\D/g,''),e=S.se;
+  try{S.sl=await api('saleAdd',{id:e?e.id:undefined,name:$('#sn').value,days:one?[]:whenDays(),date:one?$('#so').value:undefined,start:+$('#s1').value,end:+$('#s2').value,price:num('#p1'),memberPrice:num('#p2')})}catch(x){$('#se').textContent=x.message;return}
+  S.se=null;S.msg=e?'행사를 고쳤습니다.':'행사를 만들었습니다.';show('admin')},
+ async members(){S.msg='';S.mq='';S.mb=(await api('members')).list;show('members')},
+ async memStop2(){S.mb=(await api('memberStop',{id:S.stopId,why:$('#mw').value})).list;$('#who').close();S.msg='이용을 멈추었습니다.';show('members')},
+ async invites(){S.msg='';S.codes=null;S.iv=(await api('invites')).list;show('invites')},
+ async inviteAdd(){const r=await api('inviteAdd',{count:+$('#ic').value,note:$('#in').value});S.iv=r.list;S.codes=r.codes;S.msg='';show('invites')},
+ async codeCopy(b){try{await navigator.clipboard.writeText(S.codes.join('\n'));b.textContent='복사했습니다'}catch{b.textContent='길게 눌러 직접 복사해 주세요'}},
+ async logs(){S.msg='';S.lg=(await api('adminLog')).list;show('logs')},
  clear(){S.f=F0();keep();lastSig='';paint();return refresh()},
  async save(){await api('edit',aboutData());await home('내 정보를 고쳤습니다.')},
  start(){S.msg='';return S.live.kind==='chat'?startChat():start()},
@@ -504,7 +553,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(d.onMember){S.rep=await api('memberOn',{id:d.onMember});S.msg='이용을 다시 열었습니다.';show('reports')}
   else if(d.talk){await openPhoto(d.talk)}
   else if(d.photo){showPhoto(await api('photoSet',{callId:S.phId,stage:+d.photo,ok:d.ok==='1'}))}
-  else if(d.sale){S.sales=(await api('saleSet',{id:+d.sale,on:d.on==='1'})).sales;S.msg='';show('admin',false)}
+  else if(d.sale){S.sl=await api('saleSet',{id:+d.sale,on:d.on==='1'});S.se=null;S.msg='';show('admin',false)}
+  else if(d.saleedit){S.se=S.sl.sales.find(x=>String(x.id)===d.saleedit);S.msg='';show('admin',false);$('#sh').scrollIntoView();$('#sh').focus({preventScroll:true})}
+  else if(d.memon){S.mb=(await api('memberOn',{id:d.memon,from:'members'})).list;S.msg='이용을 다시 열었습니다.';show('members')}
+  else if(d.memstop){const x=S.mb.find(y=>y.id===d.memstop),g=$('#who');S.stopId=x.id;g.innerHTML=`<h2 id="wt">${esc(x.nick)}님의 이용을 멈출까요?</h2><p class="lead">하고 있는 대화가 바로 끝나고 잡아 둔 약속이 취소됩니다. 나중에 다시 풀 수 있지만 취소된 약속은 돌아오지 않습니다.</p><label class="f" for="mw">멈추는 까닭 (관리자만 봄)</label><textarea id="mw" maxlength="200"></textarea><p class="err" role="alert"></p><button class="btn" data-act="memStop2">이용 멈추기</button><button class="btn line" data-close>닫기</button>`;g.showModal()}
+  else if(d.invoff){S.iv=(await api('inviteOff',{id:+d.invoff})).list;S.msg='코드를 막았습니다.';show('invites',false)}
   else if(d.mode){S.msg='';await api('mode',{mode:d.mode});await refresh()}
   else if(d.wait){S.msg='';await api('mode',{mode:'wait',min:+d.wait});await refresh()}
   else if(d.block){await api('block',{id:d.block});S.msg='차단했습니다. 서로의 목록에 더는 나오지 않습니다.';await refresh()}
@@ -530,14 +583,16 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='fa'||t.id==='fb'){let a=+$('#fa').value,b=+$('#fb').value;if(b-a<5){if(t.id==='fa'){b=Math.min(80,a+5);a=b-a<5?b-5:a}else{a=Math.max(20,b-5);b=b-a<5?a+5:b}}S.f.a=a;S.f.b=b;redo();refresh()}
  else if(t.name==='aq')$('#aa').hidden=t.value!==AGEQ[1];
  else if(t.name==='q'){S.done=t.checked?[...S.done,t.value]:S.done.filter(x=>x!==t.value);$('#tb .thead span').textContent=S.done.length+'개 이야기함'}
+ else if(t.dataset.ck){t.disabled=true;api('checkSet',{id:t.dataset.ck,kind:t.value,on:t.checked}).then(r=>{S.mb=r.list;t.disabled=false},e=>{t.checked=!t.checked;t.disabled=false;err(e.message)})}
  else if(t.name==='dq'||t.name==='days'||t.name==='tq'||t.id==='t1'||t.id==='t2'){
-  if(t.name==='dq')$('#dd').hidden=t.value!==PICKDAY;
+  if(t.name==='dq'){$('#dd').hidden=t.value!==PICKDAY;if($('#od'))$('#od').hidden=t.value!==ONEDAY}
   if(t.name==='tq'){$('#tt').hidden=t.value===ANY;if(!S.spanSet){$('#t1').value=t.value===TM[2]?9:19;$('#t2').value=t.value===TM[2]?18:22}}
   if(t.id==='t1'||t.id==='t2')S.spanSet=1;
   sumUp()}
  else if(t.name==='vals'&&$$('[name=vals]:checked').length>3)t.checked=false});
 (async()=>{if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){S.push='no';return}
  try{await navigator.serviceWorker.register('/sw.js');const g=await navigator.serviceWorker.ready,u=await g.pushManager.getSubscription();S.push=Notification.permission==='denied'?'denied':u?'on':'off';if(u)api('pushOn',{sub:u.toJSON()}).catch(()=>{})}catch{S.push='no'}})();
+document.addEventListener('input',e=>{if(e.target.id==='mq'){S.mq=e.target.value;$('#ml').innerHTML=mlist()}});
 AgoraRTC.setLogLevel(3);try{AgoraRTC.disableLogUpload()}catch{}
 home();
 </script>

@@ -158,7 +158,8 @@ a:focus-visible{outline:3px solid #5B2FD6;outline-offset:3px}
 try{const r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"price"}'});if(!r.ok)return;p=await r.json()}catch{return}
 const $=k=>box.querySelector(`[data-s=${k}]`),skew=p.now-Date.now(),won=n=>n.toLocaleString('ko-KR')+'원';
 const D=t=>new Date(t+9*36e5),hm=t=>{const d=D(t),h=d.getUTCHours(),m=d.getUTCMinutes();return (h===0?'밤 12시':h<6?'새벽 '+h+'시':h<12?'오전 '+h+'시':h===12?'낮 12시':(h<19?'오후 ':h<21?'저녁 ':'밤 ')+(h-12)+'시')+(m?' '+m+'분':'')};
-const day=(t,n)=>{const k=x=>Math.floor((x+9*36e5)/864e5),g=k(t)-k(n);return g===0?'오늘':g===1?'내일':'일월화수목금토'[D(t).getUTCDay()]+'요일'};
+const day=(t,n)=>{const k=x=>Math.floor((x+9*36e5)/864e5),g=k(t)-k(n);return g===0?'오늘':g===1?'내일':g>6?(D(t).getUTCMonth()+1)+'월 '+D(t).getUTCDate()+'일':'일월화수목금토'[D(t).getUTCDay()]+'요일'};
+for(const v of p.tickets||[]){const a=document.querySelector(`#price a[href="pay.html?t=${v.id}"]`),e=a&&a.lastElementChild;if(e){e.firstChild.nodeValue=won(v.price[1]);e.firstElementChild.textContent=v.price[0]==null?'확인 회원만':'일반 '+won(v.price[0])}}
 const tick=()=>{const n=Date.now()+skew;let s=p.sale.live,on=!!s&&n<s.to;if(!on){s=p.sale.next;if(s&&n>=s.from)return location.reload()}
  if(!s){box.hidden=true;box.style.display='none';return clearInterval(iv)}
  $('name').textContent=on?s.name+' 중':s.name;$('member').textContent=won(s.price[1]);$('price').textContent='일반 '+won(s.price[0]);

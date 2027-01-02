@@ -99,7 +99,7 @@ function make({ q, appId, cert, buildToken, webpush }) {
   async function who(token) {
     if (!token) return null;
     const [m] = await q(`update members m set last_seen_at=now() from sessions s
-      where s.token_hash=$1 and s.expires_at>now() and s.member_id=m.id and m.status='active' returning m.*`, [sha(token)]);
+      where s.token_hash=$1 and s.expires_at>now() and s.member_id=m.id and m.status='active' returning m.*, s.expires_at s_exp`, [sha(token)]);
     return m || null;
   }
 
@@ -119,10 +119,10 @@ function make({ q, appId, cert, buildToken, webpush }) {
     return c;
   }
 
-  // 마음이 같았던 통화만 사진을 열 수 있다
+  // 둘 다 이어 가기를 고른 통화만 사진을 열 수 있다
   async function matched(me, callId) {
     const c = await mine(me, callId);
-    const [x] = await q(`select m.nickname, m.sex from reviews a join reviews b on b.call_id=a.call_id and b.member_id<>a.member_id and b.choice=a.choice
+    const [x] = await q(`select m.nickname, m.sex from reviews a join reviews b on b.call_id=a.call_id and b.member_id<>a.member_id and b.choice<>'stop'
       join members m on m.id=b.member_id where a.call_id=$1 and a.member_id=$2 and a.choice<>'stop' and m.status='active' and ${NOBLOCK('$2', 'm.id')}`, [c.id, me.id]);
     if (!x) throw new Bad('두 분의 마음이 같았던 통화에서만 사진을 주고받을 수 있습니다.');
     return { ...c, nick: x.nickname, sex: x.sex };
@@ -431,13 +431,19 @@ function make({ q, appId, cert, buildToken, webpush }) {
       const talks = await q(`select distinct on (m.id) c.id "callId", m.nickname nick, m.sex,
           exists (select 1 from photo_consents p where p.call_id=c.id and p.member_id=m.id and p.status='yes' and p.at>now()-interval '24 hours'
             and not exists (select 1 from photo_consents y where y.call_id=c.id and y.member_id=$1 and y.stage=p.stage)) asked
-        from reviews a join reviews b on b.call_id=a.call_id and b.member_id<>a.member_id and b.choice=a.choice
+        from reviews a join reviews b on b.call_id=a.call_id and b.member_id<>a.member_id and b.choice<>'stop'
         join calls c on c.id=a.call_id join members m on m.id=b.member_id
         where a.member_id=$1 and a.choice<>'stop' and m.status='active' and c.created_at>now()-interval '30 days' and ${NOBLOCK('$1', 'm.id')}
         order by m.id, c.created_at desc limit 20`, [me.id]);
+      // 끝난 뒤에도 신고할 수 있게 일주일 동안의 대화를 보여 준다
+      const past = await q(`select c.id "callId", c.kind, c.connected_at at, m.nickname nick from calls c join call_requests r on r.id=c.request_id
+        join members m on m.id = case when r.from_member=$1 then r.to_member else r.from_member end
+        where (r.from_member=$1 or r.to_member=$1) and c.connected_at > now() - interval '7 days' and (c.ended_at is not null or c.ends_at<=now()) and m.status<>'left'
+          and not exists (select 1 from reports p where p.call_id=c.id and p.reporter=$1)
+        order by c.connected_at desc limit 20`, [me.id]);
       const [mc] = await q(`select ${CHECKS} from members m where m.id=$1`, [me.id]);
       return {
-        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, notice: me.notice, todo: me.is_admin ? (await q(`select count(*)::int n from reports where status='open'`))[0].n : 0, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks, books,
+        me: { ...card({ ...me, checks: mc.checks }), wantMin: me.want_min, wantMax: me.want_max, mode: me.mode, late: !!late, admin: me.is_admin, notice: me.notice, todo: me.is_admin ? (await q(`select count(*)::int n from reports where status='open'`))[0].n : 0, chatOk: !!me.agreed_chat_at, waitUntil: me.wait_until && new Date(me.wait_until) > new Date() ? me.wait_until : null }, outs, talks, past, books,
         inbox: inbox.map(x => ({ ...card(x), req: x.req, message: x.message, kind: x.kind })),
         live: l ? { id: l.id, nick: l.nickname, sex: l.sex, mine: l.from_member === me.id, entered: !!l.entered_at, pass: passOf(l.id), endsAt: l.ends_at, kind: l.kind } : null,
       };
@@ -714,19 +720,27 @@ function make({ q, appId, cert, buildToken, webpush }) {
       if (!['again', 'meet', 'stop'].includes(b.choice)) throw new Bad('세 가지 가운데 하나를 골라 주세요.');
       const ratings = {};
       for (let i = 0; i < 5; i++) { if (!LV.includes(b.ratings && b.ratings[i])) throw new Bad('상대방 평가 다섯 가지를 모두 골라 주세요.'); ratings[i] = b.ratings[i]; }
-      await q(`insert into reviews (call_id,member_id,choice,ratings,memo) values ($1,$2,$3,$4::jsonb,$5) on conflict do nothing`,
+      const [fresh] = await q(`insert into reviews (call_id,member_id,choice,ratings,memo) values ($1,$2,$3,$4::jsonb,$5) on conflict do nothing returning call_id`,
         [c.id, me.id, b.choice, JSON.stringify(ratings), str(b.memo, 200) || null]);
-      return need.result(b, me);
+      const out = await need.result(b, me);
+      // 먼저 평가하고 떠난 상대에게 알린다
+      if (fresh && out.mutual) await notify([c.other], '기다리던 소식이 있습니다. 들어와서 확인해 보세요.', 'match');
+      return out;
     },
     async result(b, me) {
       const c = await mine(me, b.callId);
       const rows = await q('select member_id, choice from reviews where call_id=$1', [c.id]);
       const a = rows.find(x => x.member_id === me.id), o = rows.find(x => x.member_id !== me.id);
-      return { mutual: a && o && a.choice !== 'stop' && a.choice === o.choice ? a.choice : null };
+      if (!a || !o || a.choice === 'stop' || o.choice === 'stop') return { mutual: null };
+      const [no] = await q(`select 1 from members m where m.id=$2 and (m.status<>'active' or not ${NOBLOCK('$1', '$2')})`, [me.id, c.other]);
+      // 둘 다 만나고 싶을 때만 만남. 마음이 엇갈리면 부담이 적은 다시 이야기하기로 잇는다
+      return { mutual: no ? null : a.choice === 'meet' && o.choice === 'meet' ? 'meet' : 'again' };
     },
     async report(b, me) {
       const c = await mine(me, b.callId);
       if (!WHY.includes(b.reason)) throw new Bad('이유를 골라 주세요.');
+      const [dup] = await q('select 1 from reports where call_id=$1 and reporter=$2', [c.id, me.id]);
+      if (dup) return { ok: true };
       await q('insert into reports (call_id,reporter,target,reason) values ($1,$2,$3,$4)', [c.id, me.id, c.other, b.reason]);
       await q('insert into blocks (member_id,blocked_id) values ($1,$2) on conflict do nothing', [me.id, c.other]);
       await q(`update calls set ended_at=now(), end_reason='report' where id=$1 and ended_at is null`, [c.id]);
@@ -745,7 +759,13 @@ function make({ q, appId, cert, buildToken, webpush }) {
       if (x) throw new Bad('회사에서 이용을 멈추었습니다. 잘못된 처리라고 생각하시면 회사에 문의해 주세요.', 403);
       throw new Bad('다시 들어와 주세요.', 401);
     }
-    return need[a](body, me);
+    const out = await need[a](body, me);
+    // 쓰는 동안에는 들어온 상태를 60일씩 늘린다 (하루에 한 번만)
+    if (a !== 'leave' && new Date(me.s_exp) - Date.now() < 59 * 86400e3) {
+      const [x] = await q(`update sessions set expires_at=now()+interval '60 days' where token_hash=$1 returning 1`, [sha(token)]);
+      if (x) return { ...out, _session: token };
+    }
+    return out;
   };
 }
 

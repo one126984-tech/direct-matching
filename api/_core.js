@@ -636,7 +636,7 @@ function make({ q, appId, cert, buildToken, webpush }) {
       const [r] = await q(`update call_requests set status=$3, answered_at=now()
         where id=$1 and to_member=$2 and status='pending' and expires_at>now() returning id, from_member`, [id, me.id, yes ? 'accepted' : 'declined']);
       if (!r) throw new Bad('신청이 취소되었거나 시간이 지났습니다.');
-      if (yes) await notify([r.from_member], '게이트번호가 도착했습니다. 10분 안에 넣어 주세요.', 'live');
+      if (yes) await notify([r.from_member], '게이트번호가 도착했습니다. 10분 안에 들어와 주세요.', 'live');
       return { ok: true };
     },
     async start(b, me) {
